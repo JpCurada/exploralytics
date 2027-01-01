@@ -225,6 +225,36 @@ def test_dumbbell_sorts_by_change_and_colors_direction(totals):
     assert [t.strip() for t in labels.text] == ["+1.00", "+0.50", "-3.00"]
 
 
+def test_dumbbell_top_n_keeps_the_biggest_moves():
+    moves = pd.DataFrame({
+        "group": ["a", "b", "c", "d", "e"],
+        "start": [10, 10, 10, 10, 10],
+        "end": [11, 16, 12, 4, 10.5],
+    })
+    every = Visualizer().plot_dumbbell(moves, "group", "start", "end")
+    kept = Visualizer().plot_dumbbell(moves, "group", "start", "end", top_n=2)
+    assert list(every.data[2].y) == ["b", "c", "a", "e", "d"]
+    # +6 and -6 moved most, still drawn by change
+    assert list(kept.data[2].y) == ["b", "d"]
+
+
+def test_dumbbell_top_n_takes_each_row_once_when_the_index_repeats():
+    moves = pd.DataFrame({
+        "group": ["a", "b", "c", "d", "e"],
+        "start": [10, 10, 10, 10, 10],
+        "end": [11, 16, 12, 4, 10.5],
+    }).set_index(pd.Index([0, 0, 1, 1, 2]))
+    every = Visualizer().plot_dumbbell(moves, "group", "start", "end")
+    kept = Visualizer().plot_dumbbell(moves, "group", "start", "end", top_n=2)
+    assert list(every.data[2].y) == ["b", "c", "a", "e", "d"]
+    assert list(kept.data[2].y) == ["b", "d"]
+
+
+def test_dumbbell_top_n_above_the_number_of_rows_keeps_them_all():
+    moves = pd.DataFrame({"group": list("abc"), "start": [1, 2, 3], "end": [2, 4, 1]})
+    assert list(Visualizer().plot_dumbbell(moves, "group", "start", "end", top_n=10).data[2].y) == ["b", "a", "c"]
+
+
 def test_dumbbell_rejects_repeated_categories(totals):
     with pytest.raises(ValueError, match="one row per category"):
         Visualizer().plot_dumbbell(pd.concat([totals, totals]), "group", "value", "later")
@@ -241,6 +271,14 @@ def test_tornado_sorts_by_swing_around_baseline(totals):
 def test_tornado_draws_each_driver_once_when_index_repeats(totals):
     fig = Visualizer().plot_tornado(totals.set_index(pd.Index([0, 0, 1])), "group", "value", "later", baseline=2)
     assert list(fig.data[0].y) == ["high", "low", "mid"]
+
+
+def test_tornado_top_n_keeps_the_biggest_swings():
+    drivers = pd.DataFrame({"driver": list("abcd"), "low": [100] * 4, "high": [105, 120, 108, 60]})
+    every = Visualizer().plot_tornado(drivers, "driver", "low", "high", 100)
+    kept = Visualizer().plot_tornado(drivers, "driver", "low", "high", 100, top_n=2)
+    assert list(every.data[0].y) == ["d", "b", "c", "a"]
+    assert list(kept.data[0].y) == ["d", "b"]
 
 
 def test_tornado_draws_shorter_bar_in_front():

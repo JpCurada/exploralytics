@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `top_n` for `plot_dumbbell()` and `plot_tornado()`: keep only the categories that changed the most, or the drivers with the biggest swing. Thanks to [@SaltGardenia](https://github.com/SaltGardenia), [#8](https://github.com/JpCurada/exploralytics/pull/8)
+- `positive_color` and `negative_color` for `plot_correlation_with_target()`. Thanks to [@mingqian-lab](https://github.com/mingqian-lab), [#9](https://github.com/JpCurada/exploralytics/pull/9)
+
 ## [1.3.0] - 2027-01-01
 
 ### Added
@@ -11,9 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plot_word_cloud()`, which puts words that are used together on the same island
 - `plot_embeddings()` for a map of embedding vectors, with PCA or t-SNE. Only t-SNE needs scikit-learn
 - `explore()` shows the top words of text columns, which it skipped before
-
-### Added
-- `plot_correlation_with_target` accepts `positive_color` and `negative_color` to customize the bar colors
 
 ### Fixed
 - `plot_tornado` no longer draws drivers more than once when the index of the data has repeated labels, such as after `pd.concat`

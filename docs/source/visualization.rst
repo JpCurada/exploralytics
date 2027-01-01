@@ -241,6 +241,8 @@ Connects a start and an end value per category, sorted by change. Needs one row 
        end_col='2024'
    )
 
+``top_n`` keeps only the categories that changed the most, up or down, and still draws them by change.
+
 Tornado
 ^^^^^^^
 
@@ -255,6 +257,8 @@ Shows how far each driver moves an outcome from its baseline, biggest swing at t
        high_col='high',
        baseline=100000
    )
+
+``top_n`` keeps only the drivers with the biggest swing.
 
 Text
 ----
