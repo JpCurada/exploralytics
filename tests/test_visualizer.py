@@ -209,6 +209,11 @@ def test_tornado_sorts_by_swing_around_baseline(totals):
     assert ends == [{"value": 3, "later": 0}, {"value": 1, "later": 2}, {"value": 2, "later": 2.5}]
 
 
+def test_tornado_draws_each_driver_once_when_index_repeats(totals):
+    fig = Visualizer().plot_tornado(totals.set_index(pd.Index([0, 0, 1])), "group", "value", "later", baseline=2)
+    assert list(fig.data[0].y) == ["high", "low", "mid"]
+
+
 def test_tornado_draws_shorter_bar_in_front():
     data = pd.DataFrame({"driver": ["x", "y"], "low": [110, 140], "high": [130, 115]})
     back, front = Visualizer(color="green").plot_tornado(data, "driver", "low", "high", 100).data[:2]

@@ -1637,7 +1637,7 @@ class Visualizer:
             If a driver appears more than once
         """
         check_data(df, x_col, low_col, high_col)
-        data = df[[x_col, low_col, high_col]].dropna()
+        data = df[[x_col, low_col, high_col]].dropna().reset_index(drop=True)  # Labels can repeat
         check_unique(data[x_col])
         swing = (data[high_col] - data[low_col]).abs()
         data = data.loc[swing.sort_values(ascending=False).index]
