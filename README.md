@@ -5,7 +5,7 @@
 [![Documentation](https://readthedocs.org/projects/exploralytics/badge/?version=latest)](https://exploralytics.readthedocs.io/en/latest/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)
 
-**Ask your data a question, and get a finished chart.** Exploralytics has 22 ready-made charts for pandas DataFrames, each from one method call. Every chart is an interactive Plotly figure with sorting, labels and layout already done.
+**Ask your data a question, and get a finished chart.** Exploralytics has 25 ready-made charts for pandas DataFrames, each from one method call. Every chart is an interactive Plotly figure with sorting, labels and layout already done.
 
 ```bash
 pip install exploralytics
@@ -52,6 +52,7 @@ It shows missing values, distributions, common categories, top words and correla
 | What changed, or could change? | [`plot_dumbbell`](https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-dumbbell), [`plot_tornado`](https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-tornado) |
 | What is it made of? | [`plot_waffle`](https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-waffle), [`plot_sunburst`](https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-sunburst), [`plot_treemap_bar`](https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-treemap_bar) |
 | When does it happen, and what goes together? | [`plot_stream`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-stream), [`plot_heatmap_with_totals`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-heatmap_with_totals), [`plot_correlation_map`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-correlation_map), [`plot_correlation_with_target`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-correlation_with_target) |
+| Where does it happen? | [`plot_landscape_map`](https://exploralytics.readthedocs.io/en/latest/charts/maps.html#chart-landscape_map), [`plot_region_map`](https://exploralytics.readthedocs.io/en/latest/charts/maps.html#chart-region_map), [`plot_bubble_map`](https://exploralytics.readthedocs.io/en/latest/charts/maps.html#chart-bubble_map) |
 | What are people saying? | [`plot_top_words`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-top_words), [`plot_word_comparison`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_comparison), [`plot_word_pairs`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_pairs), [`plot_word_spread`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_spread), [`plot_word_cloud`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_cloud), [`plot_embeddings`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-embeddings) |
 
 [Choose a chart](https://exploralytics.readthedocs.io/en/latest/visualization.html) shows a picture of each. Every chart page has the data it needs, the code and all parameters. If your table has a different shape, see [Prepare your data](https://exploralytics.readthedocs.io/en/latest/data.html).
@@ -74,6 +75,19 @@ Use `ngram=2` for phrases, `plot_word_comparison` to see what two groups say dif
 `plot_word_cloud` draws a word cloud where place and color mean something: words that are used together form an island.
 
 Have embeddings from a model or an API? `plot_embeddings(df, vectors, text_col='review')` maps them, so that similar rows are close together.
+
+## Maps of any country
+
+Bring a GeoJSON file, such as one from [geoBoundaries](https://www.geoboundaries.org), and a table with one row per place:
+
+```python
+viz = Visualizer(width=760, height=760)
+viz.plot_landscape_map(df, 'provinces.geojson', place_col='province', value_col='population')
+```
+
+<a href="https://exploralytics.readthedocs.io/en/latest/charts/maps.html#chart-landscape_map"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/landscape_map.png" alt="Map of the Philippines where every province rises with its population. Metro Manila is by far the highest" width="480"></a>
+
+Names that are not on the map are listed with the closest match. `plot_region_map` colors a flat map, and `plot_bubble_map` shows positions.
 
 ## Why not just Plotly?
 
@@ -158,5 +172,7 @@ If Exploralytics saves you time, a star helps others find it.
 ## Credits
 
 Created and maintained by [John Paul Curada](https://www.linkedin.com/in/jpcurada/). Ten of the charts were inspired by an article by Shelby Temple on unusual charts. The text charts take ideas from articles by Lan Chu (*Beyond Words: Unleashing the Power of Text Visualization*) and Petr Korab (*Text Network Analysis: Generate Beautiful Network Visualisations*).
+
+The sample map of the Philippines is simplified from [geoBoundaries](https://www.geoboundaries.org) (NAMRIA, PSA, OCHA), under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/).
 
 Released under the [BSD 3-Clause License](https://github.com/JpCurada/exploralytics/blob/main/LICENSE).

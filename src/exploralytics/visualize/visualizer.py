@@ -9,6 +9,24 @@ import plotly.express as px
 from plotly.subplots import make_subplots
 
 from . import exploration
+from ._geo import (
+    LABEL_SIZE,
+    back_to_front,
+    find_walls,
+    fit_points,
+    flatten_earth,
+    joined,
+    label_places,
+    load_features,
+    match_places,
+    name_key,
+    point_inside,
+    read_outlines,
+    ring_area,
+    short_number,
+    tick_values,
+    tidy_polygons
+)
 from ._geometry import hexbin, squarify, whole_percentages
 from ._text import (
     WordCounts,
@@ -17,7 +35,8 @@ from ._text import (
     layout_islands,
     place_labels,
     reduce_to_plane,
-    rounded_box
+    rounded_box,
+    text_width
 )
 from .utils import (
     identify_num_rows,
@@ -38,6 +57,7 @@ from .utils import (
 CATEGORY_COLORS = ["#257DE0", "#F47230", "#00B894", "#6A4CE2", "#F2A600", "#EE7FAC"]
 NEUTRAL_COLOR = "#9E9E9E"
 EMPTY_COLOR = "#E0E0E0"
+SCALE_ROOM = 65  # Pixels below a map for its color scale
 
 
 class Visualizer:
@@ -860,6 +880,37 @@ class Visualizer:
             category: palette[i] if i < len(palette) else NEUTRAL_COLOR
             for i, category in enumerate(categories)
         }
+
+    def _color_groups(self, df: pd.DataFrame, color_col: str = None) -> tuple:
+        """
+        Split the rows of a scatter figure into traces, one per color.
+
+        Returns the name, row positions and marker of each trace, then the text of the color
+        column for every row, and the template that shows it as customdata[1].
+        """
+        rows = [(None, np.arange(len(df)), dict(color=self.color))]
+        color_name = ""
+        if color_col is not None:
+            values = df[color_col].reset_index(drop=True)
+            if pd.api.types.is_numeric_dtype(values) and values.nunique() > 10:
+                rows = [(None, np.arange(len(df)), dict(
+                    color=values.astype(float), colorscale='Viridis', colorbar_title=str(color_col)
+                ))]
+            else:
+                labels = self._fold_categories(values.value_counts().index)
+                names = values.map(labels).astype(object).where(values.notna(), "No value")
+                order = list(dict.fromkeys(labels.values())) + (["No value"] if values.isna().any() else [])
+                colors = self._category_colors([name for name in order if name != "No value"])
+                symbols = ['circle', 'diamond', 'square', 'triangle-up', 'cross', 'star', 'triangle-down', 'x']
+                rows = [
+                    (name, np.flatnonzero(names == name),
+                     dict(color=colors.get(name, NEUTRAL_COLOR), symbol=symbols[i % len(symbols)]))
+                    for i, name in enumerate(order)
+                ]
+            color_name = f"<b>{color_col}</b>: " + "%{customdata[1]}<br>"
+        shown = (["" for _ in range(len(df))] if color_col is None
+                 else [category_label(value) if pd.notna(value) else "No value" for value in df[color_col]])
+        return rows, shown, color_name
 
     def _apply_layout(
         self, fig: go.Figure, title: str, subtitle: str, footer: str, legend_gap: int = 5, **settings
@@ -2676,29 +2727,7 @@ class Visualizer:
             ).fit_transform(vectors).astype(float)
             note = "Neighbors are similar. The distance between groups means little"
 
-        # Split the rows into traces, one per color
-        rows = [(None, np.arange(len(df)), dict(color=self.color))]
-        color_name = ""
-        if color_col is not None:
-            values = df[color_col].reset_index(drop=True)
-            if pd.api.types.is_numeric_dtype(values) and values.nunique() > 10:
-                rows = [(None, np.arange(len(df)), dict(
-                    color=values.astype(float), colorscale='Viridis', colorbar_title=str(color_col)
-                ))]
-            else:
-                labels = self._fold_categories(values.value_counts().index)
-                names = values.map(labels).astype(object).where(values.notna(), "No value")
-                order = list(dict.fromkeys(labels.values())) + (["No value"] if values.isna().any() else [])
-                colors = self._category_colors([name for name in order if name != "No value"])
-                symbols = ['circle', 'diamond', 'square', 'triangle-up', 'cross', 'star', 'triangle-down', 'x']
-                rows = [
-                    (name, np.flatnonzero(names == name),
-                     dict(color=colors.get(name, NEUTRAL_COLOR), symbol=symbols[i % len(symbols)]))
-                    for i, name in enumerate(order)
-                ]
-            color_name = f"<b>{color_col}</b>: " + "%{customdata[1]}<br>"
-        shown = (["" for _ in range(len(df))] if color_col is None
-                 else [category_label(value) if pd.notna(value) else "No value" for value in df[color_col]])
+        rows, shown, color_name = self._color_groups(df, color_col)
 
         # Use one scale for both axes, so that distances are right on screen
         has_legend = len(rows) > 1
@@ -2760,3 +2789,509 @@ class Visualizer:
             yaxis_range=[y_low, y_low + height * unit],
             yaxis_scaleanchor='x',
         )
+
+    def _map_margin(self, title: str, subtitle: str, footer: str, **margin) -> dict:
+        """Get the margins of a map, with room for the footer however long it is."""
+        margin = {**dict(margin_l=30, margin_r=30, margin_t=100, margin_b=30), **margin}
+        if footer is not None:
+            probe = self._apply_layout(go.Figure(), title, subtitle, footer, **margin)
+            margin['margin_b'] = probe.layout.margin.b
+        return margin
+
+    def _shades(self) -> list:
+        """List colors from a light tint of the instance color to a dark one."""
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", self.color):
+            return px.colors.sequential.Viridis
+        return [mix_colors(self.color, "#FFFFFF", 0.65), self.color, mix_colors(self.color, "#000000", 0.6)]
+
+    def _read_places(self, df: pd.DataFrame, geojson, place_col: str, value_col: str, geojson_key: str) -> list[dict]:
+        """List the areas of a map with their name, value and polygons. Those without data have no value."""
+        check_data(df, place_col, value_col)
+        if not pd.api.types.is_numeric_dtype(df[value_col]):
+            raise ValueError(f"'{value_col}' must be numerical")
+        rows = df[df[place_col].notna()]
+        values = rows[value_col].to_numpy(dtype=float, na_value=np.nan)
+        if np.isinf(values).any():
+            raise ValueError(f"'{value_col}' has infinite values")
+        names = rows[place_col].tolist()
+        keys = pd.Series([name_key(name) for name in names], name=place_col)
+        check_unique(keys)
+
+        features = load_features(geojson)
+        labels, areas = match_places(features, names, place_col, geojson_key)
+        data = {key: (category_label(name), value) for key, name, value in zip(keys, names, values)}
+        places = {}
+        for i, (feature, label, key) in enumerate(zip(features, labels, areas)):
+            name, value = data.get(key, (label, np.nan))
+            # Areas that share a name are one place. Those without a name are not
+            place = places.setdefault(key or i, dict(name=name, value=value, polygons=[]))
+            place['polygons'] += read_outlines(feature)
+        return [place for place in places.values() if place['polygons']]
+
+    def plot_landscape_map(
+        self,
+        df: pd.DataFrame,
+        geojson,
+        place_col: str,
+        value_col: str,
+        title: str = "Where are the highest values?",
+        subtitle: str = None,
+        footer: str = None,
+        geojson_key: str = None,
+        max_labels: int = 10,
+        max_height: float = 0.35,
+        colorscale=None,
+        dark: bool = True
+    ) -> go.Figure:
+        """
+        Create a map seen from the side, where every place rises with its value.
+
+        Best for totals that differ a lot, such as population. High places can hide what is
+        behind them, so use plot_region_map to compare places closely. Suits maps of up to a
+        few hundred places.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per place
+        geojson : dict, str or path
+            Outlines of the places: GeoJSON, the path or web address of a GeoJSON file, or a
+            GeoDataFrame. Needs degrees of longitude and latitude
+        place_col : str
+            Column name for the places. Case and accents may differ from the map
+        value_col : str
+            Column name for the height and color, without negative values
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title. If None, tells what the height means
+        footer : str, optional
+            Text to show at bottom of plot, such as the source of the map
+        geojson_key : str, optional
+            Property of the map that holds the names of the places. If None, uses the one that
+            matches the data best
+        max_labels : int, optional
+            Most places to label, starting with the highest (default: 10). Labels without room
+            are left out
+        max_height : float, optional
+            Height of the highest place, as a share of the figure (default: 0.35)
+        colorscale : str or list, optional
+            Plotly colorscale for the values. If None, uses Inferno, or shades of the color of
+            the Visualizer if dark is False
+        dark : bool, optional
+            Whether to use a dark background (default: True)
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive map
+
+        Raises
+        ------
+        ValueError
+            If places are repeated, negative or not on the map
+        """
+        if not 0 < max_height < 1:
+            raise ValueError("max_height must be between 0 and 1")
+        places = self._read_places(df, geojson, place_col, value_col, geojson_key)
+        known = [place for place in places if not np.isnan(place['value'])]
+        highest = max(place['value'] for place in known)
+        if min(place['value'] for place in known) < 0:
+            raise ValueError(f"'{value_col}' has negative values, which have no height. Use plot_region_map instead")
+        if not highest > 0:
+            raise ValueError(f"There is nothing to show, '{value_col}' is zero everywhere")
+        if subtitle is None:
+            subtitle = f"Height and color show {value_col}" + self._no_data_note(places)
+
+        margin = self._map_margin(title, subtitle, footer)
+        width, height = self.width - 60, self.height - margin['margin_t'] - margin['margin_b']
+        known.sort(key=lambda place: -place['value'])
+        for place in places:
+            share = 0 if np.isnan(place['value']) else place['value'] / highest
+            place.update(share=share, lift=share * max_height * (height - SCALE_ROOM))
+        # Seen from about 45 degrees, distances to the north look shorter
+        self._fit_places(places, known[:max_labels], width, height, tilt=0.72)
+
+        # The square root keeps small places apart in color. Their height is not changed
+        if colorscale is None:
+            colorscale = px.colors.sample_colorscale('Inferno', np.linspace(0.12, 1, 12)) if dark else self._shades()
+        colors = px.colors.sample_colorscale(colorscale, [float(np.sqrt(place['share'])) for place in places])
+        ground = "rgb(58, 64, 77)" if dark else "rgb(224, 224, 224)"
+        shading = dict(east=0.45, west=0.62) if dark else dict(east=0.66, west=0.82)
+
+        def darker(color, share):
+            return "rgb({}, {}, {})".format(*(round(part * share) for part in px.colors.unlabel_rgb(color)))
+
+        parts = [
+            (place, color if place['share'] or not np.isnan(place['value']) else ground, polygon)
+            for place, color in zip(places, colors) for polygon in place['polygons']
+        ]
+        traces = []
+        for i in back_to_front([polygon[0] for _, _, polygon in parts]):
+            place, color, polygon = parts[i]
+            shared = dict(
+                mode='lines', fill='toself', hoveron='fills', hoverinfo='text', text=self._place_text(place, value_col)
+            )
+            # The sides of holes are behind those of the outline
+            for rings in (polygon[1:], polygon[:1]) if place['lift'] else ():
+                for direction, outlines in find_walls(rings, place['lift']).items():
+                    if outlines:
+                        x, y = joined(outlines)
+                        side = darker(color, shading[direction])
+                        traces.append(go.Scatter(x=x, y=y, fillcolor=side, line=dict(color=side, width=0.5), **shared))
+            x, y = joined(polygon, place['lift'])
+            traces.append(go.Scatter(x=x, y=y, fillcolor=color, line=dict(color=darker(color, 0.75), width=0.6), **shared))
+        ticks = tick_values(0, highest, root=True)
+        traces.append(self._map_scale(value_col, colorscale, 0, 1, [np.sqrt(tick / highest) for tick in ticks], ticks))
+
+        outlines = []
+        for place, _, polygon in parts:
+            outlines += [polygon[0], polygon[0] + [0, place['lift']]]
+        settings = {}
+        if dark:
+            settings = dict(paper_bgcolor="#0E121B", plot_bgcolor="#0E121B", font_color="#FFFFFF")
+        return self._finish_map(
+            go.Figure(traces), title, subtitle, footer, margin, width, height,
+            annotations=label_places(known[:max_labels], outlines, width, height, corner=(270, SCALE_ROOM)),
+            **settings,
+        )
+
+    def plot_region_map(
+        self,
+        df: pd.DataFrame,
+        geojson,
+        place_col: str,
+        value_col: str,
+        title: str = "How do places compare?",
+        subtitle: str = None,
+        footer: str = None,
+        geojson_key: str = None,
+        max_labels: int = 5,
+        colorscale=None
+    ) -> go.Figure:
+        """
+        Create a flat map with places colored by their value.
+
+        Best for rates, such as growth, density or an average. Totals mostly show which places
+        are large.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per place
+        geojson : dict, str or path
+            Outlines of the places: GeoJSON, the path or web address of a GeoJSON file, or a
+            GeoDataFrame. Needs degrees of longitude and latitude
+        place_col : str
+            Column name for the places. Case and accents may differ from the map
+        value_col : str
+            Column name for the color
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title. If None, names the columns
+        footer : str, optional
+            Text to show at bottom of plot, such as the source of the map
+        geojson_key : str, optional
+            Property of the map that holds the names of the places. If None, uses the one that
+            matches the data best
+        max_labels : int, optional
+            Most places to label (default: 5), starting with the highest, or with those farthest
+            from zero if there are values on both sides. Labels without room are left out
+        colorscale : str or list, optional
+            Plotly colorscale for the values. If None, uses shades of the color of the
+            Visualizer, or its diverging colorscale if there are values on both sides of zero
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive map
+
+        Raises
+        ------
+        ValueError
+            If places are repeated or not on the map
+        """
+        places = self._read_places(df, geojson, place_col, value_col, geojson_key)
+        known = [place for place in places if not np.isnan(place['value'])]
+        values = [place['value'] for place in known]
+        low, high = min(values), max(values)
+        diverging = low < 0 < high
+        if diverging:
+            high = max(-low, high)
+            low = -high
+        if colorscale is None:
+            colorscale = self.colorscale if diverging else self._shades()
+        if subtitle is None:
+            subtitle = f"{value_col} by {place_col}" + self._no_data_note(places)
+
+        margin = self._map_margin(title, subtitle, footer)
+        width, height = self.width - 60, self.height - margin['margin_t'] - margin['margin_b']
+        known.sort(key=lambda place: -abs(place['value']) if diverging else -place['value'])
+        self._fit_places(places, known[:max_labels], width, height)
+
+        traces, outlines = [], []
+        # A place inside a larger one goes on top, for maps without a hole there
+        places.sort(key=lambda place: -max(abs(ring_area(polygon[0])) for polygon in place['polygons']))
+        for place in places:
+            color = EMPTY_COLOR
+            if not np.isnan(place['value']):
+                share = (place['value'] - low) / (high - low) if high > low else 0.5
+                color = px.colors.sample_colorscale(colorscale, [share])[0]
+            x, y = joined([ring for polygon in place['polygons'] for ring in polygon])
+            traces.append(go.Scatter(
+                x=x, y=y, mode='lines', fill='toself', fillcolor=color, line=dict(color="#FFFFFF", width=0.7),
+                hoveron='fills', hoverinfo='text', text=self._place_text(place, value_col),
+            ))
+            outlines += [polygon[0] for polygon in place['polygons']]
+        ticks = tick_values(low, high)
+        # One value everywhere has the middle color
+        edges = (low, high) if high > low else (low - 1, high + 1)
+        traces.append(self._map_scale(value_col, colorscale, *edges, ticks, ticks))
+        return self._finish_map(
+            go.Figure(traces), title, subtitle, footer, margin, width, height,
+            annotations=label_places(known[:max_labels], outlines, width, height, corner=(270, SCALE_ROOM)),
+        )
+
+    def plot_bubble_map(
+        self,
+        df: pd.DataFrame,
+        lat_col: str,
+        lon_col: str,
+        size_col: str = None,
+        text_col: str = None,
+        color_col: str = None,
+        title: str = "Where does it happen?",
+        subtitle: str = None,
+        footer: str = None,
+        geojson=None,
+        max_labels: int = 15
+    ) -> go.Figure:
+        """
+        Create a map with a circle at every position, such as stores, cities or survey sites.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per position
+        lat_col, lon_col : str
+            Column name for the latitude or longitude, in degrees
+        size_col : str, optional
+            Column name for the area of the circles, without negative values. If None, all have
+            the same size
+        text_col : str, optional
+            Column name for the names of the positions
+        color_col : str, optional
+            Column name for the color. Numbers with more than 10 different values get a
+            continuous scale
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title. If None, tells what the circles mean
+        footer : str, optional
+            Text to show at bottom of plot, such as the source of the map
+        geojson : dict, str or path, optional
+            Land to draw below the circles: GeoJSON, the path or web address of a GeoJSON file,
+            or a GeoDataFrame. If None, shows lines of latitude and longitude
+        max_labels : int, optional
+            Most names to show, starting with the largest (default: 15). Names that would
+            overlap are left out
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive map
+
+        Raises
+        ------
+        ValueError
+            If positions are not degrees, or sizes are negative
+        """
+        needed = [column for column in (lat_col, lon_col, size_col) if column is not None]
+        check_data(df, *needed)
+        for column in (text_col, color_col):
+            check_data(df, column)
+        for column in needed:
+            if not pd.api.types.is_numeric_dtype(df[column]):
+                raise ValueError(f"'{column}' must be numerical")
+        # Draw large circles first, so that they do not cover small ones
+        df = df.dropna(subset=needed)
+        if size_col is not None:
+            df = df.sort_values(size_col, ascending=False, kind='stable')
+        points = df[[lon_col, lat_col]].to_numpy(dtype=float)
+        if (np.abs(points[:, 1]) > 90).any() or (np.abs(points[:, 0]) > 360).any():
+            raise ValueError(
+                f"'{lat_col}' must be between -90 and 90 degrees, and '{lon_col}' between -180 and 180. "
+                "Are they the other way around?"
+            )
+        sizes = np.full(len(df), 12.0)
+        values = None
+        if size_col is not None:
+            values = df[size_col].to_numpy(dtype=float)
+            if (values < 0).any() or not np.isfinite(values).all():
+                raise ValueError(f"'{size_col}' has negative or infinite values, which have no size")
+            largest = np.clip(min(self.width, self.height) * 0.09, 24, 60)
+            sizes = np.maximum(largest * np.sqrt(values / (values.max() or 1)), 4)
+        if subtitle is None:
+            subtitle = f"{len(df):,} positions" if size_col is None else f"Larger circles have more {size_col}"
+
+        rows, shown, color_name = self._color_groups(df, color_col)
+        has_legend = len(rows) > 1
+        margin = self._map_margin(
+            title, subtitle, footer,
+            margin_r=130 if 'colorbar_title' in rows[0][2] else 30,
+            margin_t=125 if has_legend else 100,
+        )
+        if geojson is None:
+            margin.update(margin_l=60, margin_b=max(margin['margin_b'], 50))
+        width = self.width - margin['margin_l'] - margin['margin_r']
+        height = self.height - margin['margin_t'] - margin['margin_b']
+
+        land = [] if geojson is None else [
+            polygon for feature in load_features(geojson) for polygon in read_outlines(feature)
+        ]
+        edge = sizes.max() / 2 + 4
+        convert = fit_points(
+            [points, *(polygon[0] for polygon in land)], width, height, side=edge, bottom=edge, top=edge,
+        )
+        x, y = convert(points).T
+
+        traces, grid = [], {}
+        if land:
+            outlines = tidy_polygons([[convert(ring) for ring in polygon] for polygon in land])
+            land_x, land_y = joined([ring for polygon in outlines for ring in polygon])
+            traces.append(go.Scatter(
+                x=land_x, y=land_y, mode='lines', fill='toself', fillcolor="#ECECEC",
+                line=dict(color="#FFFFFF", width=0.7), hoverinfo='skip', showlegend=False,
+            ))
+        else:
+            for axis, position, signs in (('xaxis', 0, "EW"), ('yaxis', 1, "NS")):
+                ticks = np.array(tick_values(points[:, position].min(), points[:, position].max()))
+                lines = np.tile(points[:1], (len(ticks), 1))
+                lines[:, position] = ticks
+                grid.update({
+                    f'{axis}_visible': True,
+                    f'{axis}_showgrid': True,
+                    f'{axis}_gridcolor': "#ECECEC",
+                    f'{axis}_tickvals': convert(lines)[:, position],
+                    f'{axis}_ticktext': [f"{abs(tick):g}°{signs[int(tick < 0)] if tick else ''}" for tick in ticks],
+                })
+
+        names = [""] * len(df)
+        if text_col is not None:
+            names = ["" if pd.isna(name) else category_label(name) for name in df[text_col]]
+        labels = names
+        if values is not None:
+            labels = [f"{name} {short_number(value)}" if name else "" for name, value in zip(names, values)]
+        first = [i for i, label in enumerate(labels) if label][:max_labels]
+        fits = place_labels(
+            [*x[first], *np.delete(x, first)],
+            [*y[first], *np.delete(y, first)],
+            [labels[i] for i in first],
+            width=width,
+            positions=("middle right", "middle left", "top center", "bottom center"),
+            avoid_points=True,
+            radius=[*sizes[first] / 2, *np.delete(sizes, first) / 2],
+        )
+        texts, positions = [""] * len(df), ["middle right"] * len(df)
+        for i, position in zip(first, fits):
+            if position:
+                texts[i], positions[i] = html.escape(labels[i]), position
+
+        amounts = [""] * len(df) if values is None else [
+            f"<b>{size_col}</b>: {label}<br>" for label in format_values(values)
+        ]
+        heads = [f"<b>{html.escape(name)}</b><br>" if name else "" for name in names]
+        where = [f"{lat:.4g}, {lon:.5g}" for lon, lat in points]
+        for name, index, marker in rows:
+            traces.append(go.Scatter(
+                x=x[index],
+                y=y[index],
+                mode='markers+text',
+                marker=dict(size=sizes[index], opacity=0.8, line=dict(color="#FFFFFF", width=1), **marker),
+                text=[texts[i] for i in index],
+                textposition=[positions[i] for i in index],
+                textfont_size=LABEL_SIZE,
+                cliponaxis=False,
+                name=name,
+                customdata=[(heads[i], shown[i], amounts[i], where[i]) for i in index],
+                hovertemplate=(
+                    "%{customdata[0]}%{customdata[2]}" + color_name + "%{customdata[3]}<extra></extra>"
+                ),
+            ))
+        return self._finish_map(
+            go.Figure(traces), title, subtitle, footer, margin, width, height, showlegend=has_legend, **grid
+        )
+
+    def _no_data_note(self, places: list) -> str:
+        """Explain grey areas, if a map has any."""
+        return ". Grey areas have no data" if any(np.isnan(place['value']) for place in places) else ""
+
+    def _place_text(self, place: dict, value_col: str) -> str:
+        """Get the hover text of a place. Plotly has no hovertemplate for filled areas."""
+        value = "No data" if np.isnan(place['value']) else format_values([place['value']])[0]
+        return f"<b>{html.escape(place['name'])}</b><br>{value_col}: {value}"
+
+    def _fit_places(self, places: list, labeled: list, width: float, height: float, tilt: float = 1) -> None:
+        """Convert the polygons of places to pixels, and choose the point that each label is about."""
+        # Leave room for the labels on both sides
+        longest = max((text_width(place['name']) for place in labeled), default=0) * LABEL_SIZE
+        side = min(longest + 40, width * 0.2) if labeled else 5
+        groups = [(polygon[0], place.get('lift', 0)) for place in places for polygon in place['polygons']]
+        convert = fit_points(
+            [outline for outline, _ in groups], width, height,
+            side=side, bottom=SCALE_ROOM, top=5, lifts=[lift for _, lift in groups], tilt=tilt,
+        )
+        for place in places:
+            place['polygons'] = tidy_polygons([[convert(ring) for ring in polygon] for polygon in place['polygons']])
+            largest = max(place['polygons'], key=lambda polygon: abs(ring_area(polygon[0])))
+            x, y = point_inside(largest[0])
+            place['anchor'] = x, y + place.get('lift', 0)
+
+    def _map_scale(self, name: str, colorscale, low: float, high: float, positions: list, ticks: list) -> go.Scatter:
+        """Create a trace without points that shows the colors of a map, in its bottom left corner."""
+        return go.Scatter(
+            x=[None],
+            y=[None],
+            mode='markers',
+            hoverinfo='skip',
+            marker=dict(
+                color=[low],
+                cmin=low,
+                cmax=high,
+                colorscale=colorscale,
+                showscale=True,
+                colorbar=dict(
+                    orientation='h',
+                    x=0,
+                    xanchor='left',
+                    y=0,
+                    yanchor='bottom',
+                    lenmode='pixels',
+                    len=240,
+                    thickness=10,
+                    xpad=10,
+                    ypad=0,
+                    outlinewidth=0,
+                    title=dict(text=name, side='top', font_size=LABEL_SIZE),
+                    tickvals=positions,
+                    ticktext=[re.sub(r'\.0(?=[KMB]$)', '', short_number(tick)) for tick in ticks],
+                    tickfont_size=LABEL_SIZE - 1,
+                    ticks="",
+                ),
+            ),
+        )
+
+    def _finish_map(
+        self, fig: go.Figure, title: str, subtitle: str, footer: str, margin: dict, width: float, height: float, **settings
+    ) -> go.Figure:
+        """Apply the layout of a map that is drawn in pixels."""
+        return self._apply_layout(fig, title, subtitle, footer, **{
+            **margin,
+            'xaxis_visible': False,
+            'xaxis_range': [0, width],
+            'yaxis_visible': False,
+            'yaxis_range': [0, height],
+            'yaxis_scaleanchor': 'x',
+            **settings,
+        })

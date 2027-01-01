@@ -8,7 +8,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs" / "images"
 SIZE = (760, 480)  # About the width of the documentation, so that labels stay readable
-SIZES = {"waffle": (760, 330), "treemap_bar": (760, 600), "sunburst": (760, 600)}
+SIZES = {
+    "waffle": (760, 330), "treemap_bar": (760, 600), "sunburst": (760, 600),
+    "landscape_map": (760, 760), "region_map": (760, 760), "bubble_map": (760, 760),
+}
+PUBLISHED = "https://raw.githubusercontent.com/JpCurada/exploralytics/main/examples/"
 
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -18,6 +22,11 @@ def read_cells():
     notebook = json.loads((ROOT / "examples" / "tour.ipynb").read_text(encoding="utf-8"))
     cells = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
     return [cell for cell in cells if not cell.startswith("%")]
+
+
+def run(cell, namespace):
+    """Run a cell with the data files of this folder, instead of the ones that are published."""
+    exec(cell.replace(PUBLISHED, (ROOT / "examples").as_posix() + "/"), namespace)
 
 
 def chart_name(cell):
@@ -38,8 +47,8 @@ def read_charts():
 
 
 def read_sample_data():
-    """Return the cells that the examples need: the setup, the orders and the reviews."""
-    return [cell for cell in read_cells() if re.search(r"^(viz|products|good) = ", cell, re.M)]
+    """Return the cells that the examples need: the setup, orders, provinces and reviews."""
+    return [cell for cell in read_cells() if re.search(r"^(viz|products|provinces|good) = ", cell, re.M)]
 
 
 def draw_charts():
@@ -50,7 +59,7 @@ def draw_charts():
         if not name and "viz.explore(" in cell:
             continue  # Draws many charts that the documentation does not show
         if not name:
-            exec(cell, namespace)
+            run(cell, namespace)
             continue
         viz = namespace["viz"]
         viz.width, viz.height = SIZES.get(name, SIZE)
@@ -61,5 +70,5 @@ def draw_charts():
             return method(*args, **kwargs)
 
         setattr(viz, f"plot_{name}", record)
-        exec(cell, namespace)
+        run(cell, namespace)
         yield name, namespace["fig"], calls[0]

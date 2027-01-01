@@ -1,12 +1,12 @@
 :hide-toc:
 
 .. meta::
-   :description: Exploralytics draws 22 ready-made Plotly charts for exploring data in Python, each from one method call.
+   :description: Exploralytics draws 25 ready-made Plotly charts for exploring data in Python, each from one method call.
 
 Ask your data a question
 ========================
 
-Exploralytics has 22 ready-made charts for exploring data in Python. Pass a pandas DataFrame to one
+Exploralytics has 25 ready-made charts for exploring data in Python. Pass a pandas DataFrame to one
 method, and get an interactive Plotly figure with sorting, labels and layout already done.
 
 .. code-block:: bash
@@ -27,7 +27,7 @@ Where to go next
 
 - **New here?** :doc:`usage` takes you from a DataFrame to a finished chart.
 - **Have a table that does not fit?** :doc:`data` shows how to shape it.
-- **Know your question?** :doc:`visualization` shows all 22 charts, grouped by what they answer.
+- **Know your question?** :doc:`visualization` shows all 25 charts, grouped by what they answer.
 - **Want to try it first?** `Open the tour in Colab <https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb>`_
   and run every chart in your browser.
 
@@ -50,6 +50,7 @@ Where to go next
    charts/comparisons
    charts/parts
    charts/patterns
+   charts/maps
    charts/text
 
 .. toctree::

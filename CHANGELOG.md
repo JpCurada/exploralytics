@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `plot_landscape_map()` for a map seen from the side, where every place rises with its value
+- `plot_region_map()` for a flat map with places colored by their value
+- `plot_bubble_map()` for circles at a latitude and longitude, such as stores
+- The maps take the GeoJSON of any country, and need no new dependency. Names that are not on the map are listed with the closest match
+
 ## [1.4.0] - 2027-01-01
 
 ### Added

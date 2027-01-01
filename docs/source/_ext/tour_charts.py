@@ -169,7 +169,7 @@ class Chart(ChartDirective):
         # Links lead to the heading, not to the chart below it
         self.state.parent["ids"].append(f"chart-{name}")
         source = CHARTS[name]["code"]
-        needed = next((part for part in ("reviews", "orders") if re.search(rf"\b{part}\b", source)), None)
+        needed = next((part for part in ("provinces", "reviews", "orders") if re.search(rf"\b{part}\b", source)), None)
         needs = "Run :ref:`the setup <sample-setup>`"
         needs += f" and :ref:`the sample {needed} <sample-{needed}>` first." if needed else " first."
         data, roles, size = example_data(name)

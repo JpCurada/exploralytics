@@ -1,4 +1,5 @@
 import importlib
+import json
 import re
 import runpy
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 
 import exploralytics
 from exploralytics import Visualizer
+from exploralytics.visualize._geo import back_to_front, match_places, short_number, simplify, tick_values
 from exploralytics.visualize._geometry import hexbin, squarify, whole_percentages
 from exploralytics.visualize._stopwords import ENGLISH, FILIPINO, NEGATIONS
 from exploralytics.visualize._text import (
@@ -39,8 +41,31 @@ def totals():
     return pd.DataFrame({"group": ["low", "high", "mid"], "value": [1.0, 3.0, 2.0], "later": [2.0, 0.0, 2.5]})
 
 
+def square(name, x, y, size=1, hole=None, **properties):
+    """An area of a map, from its bottom left corner in degrees."""
+    def ring(x, y, size):
+        return [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]
+
+    rings = [ring(x, y, size)] + ([ring(*hole)] if hole else [])
+    return {
+        "type": "Feature",
+        "properties": {"name": name, **properties},
+        "geometry": {"type": "Polygon", "coordinates": rings},
+    }
+
+
+def area_map(*features):
+    return {"type": "FeatureCollection", "features": list(features)}
+
+
+TOTALS_MAP = area_map(square("Low", 0, 0), square("High", 0, 1), square("mid", 1, 0), square("Empty", 1, 1))
+
+
 # Every plot method goes here: name -> call(viz, df, totals, **common options)
 PLOTS = {
+    "plot_landscape_map": lambda v, df, totals, **kw: v.plot_landscape_map(totals, TOTALS_MAP, "group", "value", **kw),
+    "plot_region_map": lambda v, df, totals, **kw: v.plot_region_map(totals, TOTALS_MAP, "group", "value", **kw),
+    "plot_bubble_map": lambda v, df, totals, **kw: v.plot_bubble_map(totals, "value", "later", "later", "group", **kw),
     "plot_word_cloud": lambda v, df, totals, **kw: v.plot_word_cloud(df, "text", **kw),
     "plot_embeddings": lambda v, df, totals, **kw: v.plot_embeddings(df, df[["a", "b", "small_int"]], "text", **kw),
     "plot_top_words": lambda v, df, totals, **kw: v.plot_top_words(df, "text", **kw),
@@ -159,9 +184,9 @@ def test_examples_need_only_the_sample_data(monkeypatch):
     tour = importlib.import_module("tour")
     sample = {}
     for cell in tour.read_sample_data():
-        exec(cell, sample)
+        tour.run(cell, sample)
     for chart in tour.read_charts().values():
-        exec(chart["code"], dict(sample))
+        tour.run(chart["code"], dict(sample))
 
 
 def test_split_violin_puts_groups_on_opposite_sides(df):
@@ -554,6 +579,9 @@ def test_missing_values_says_when_there_are_none(totals):
     lambda v, df: v.plot_word_spread(df, "grop"),
     lambda v, df: v.plot_word_cloud(df, "grop"),
     lambda v, df: v.plot_embeddings(df, df[["a", "b"]], color_col="grop"),
+    lambda v, df: v.plot_landscape_map(df, TOTALS_MAP, "grop", "a"),
+    lambda v, df: v.plot_region_map(df, TOTALS_MAP, "grop", "a"),
+    lambda v, df: v.plot_bubble_map(df, "a", "b", text_col="grop"),
 ])
 def test_misspelled_column_is_named_with_a_suggestion(call, df):
     with pytest.raises(KeyError, match="no column 'grop'. Did you mean 'group'.*Columns: a, b"):
@@ -913,3 +941,174 @@ def test_unusable_vectors_raise_clear_error(vectors, options, message, df):
 
 def test_identical_vectors_still_make_a_map(df):
     assert len(Visualizer().plot_embeddings(df, np.ones((20, 5))).data[0].x) == 20
+
+
+def tops(fig):
+    """The name and highest y of each place, in drawing order. The top of a place is drawn after its walls."""
+    return {t.text.split("</b>")[0][3:]: max(y for y in t.y if y is not None) for t in fig.data if t.text}
+
+
+def test_landscape_heights_follow_the_values(totals):
+    fig = Visualizer().plot_landscape_map(totals, TOTALS_MAP, "group", "value")
+    lowest = {}
+    for trace in fig.data[:-1]:
+        name = trace.text.split("</b>")[0][3:]
+        lowest[name] = min(lowest.get(name, np.inf), min(y for y in trace.y if y is not None))
+    size = {name: top - lowest[name] for name, top in tops(fig).items()}
+    ground = size["Empty"]
+    assert [round((size[name] - ground) / (size["low"] - ground), 2) for name in ("low", "mid", "high")] == [1, 2, 3]
+    assert "Empty</b><br>value: No data" in fig.data[-2].text + "".join(t.text for t in fig.data[:-2])
+    assert "Grey areas have no data" in fig.layout.title.text
+
+
+def test_landscape_draws_places_in_the_south_last(totals):
+    order = list(tops(Visualizer().plot_landscape_map(totals, TOTALS_MAP, "group", "value")))
+    assert order.index("high") < order.index("low")
+    assert order.index("Empty") < order.index("mid")
+
+
+def test_back_to_front_handles_long_and_curved_outlines():
+    def ring(*points):
+        return np.array([*points, points[0]], dtype=float)
+
+    # An L whose foot is in front of the square, though most of the L is farther north
+    corner = ring((0, 0), (30, 0), (30, 5), (5, 5), (5, 90), (0, 90))
+    inside = ring((10, 10), (20, 10), (20, 20), (10, 20))
+    assert back_to_front([corner, inside]) == [1, 0]
+    # A ring around a square is both behind it and in front of it
+    around = ring((0, 0), (40, 0), (40, 40), (0, 40))
+    assert back_to_front([inside, around]) == [1, 0]
+
+
+def test_landscape_shows_places_inside_a_hole():
+    data = pd.DataFrame({"place": ["outer", "inner"], "value": [1, 2]})
+    shapes = area_map(square("outer", 0, 0, 3, hole=(1, 1, 1)), square("inner", 1, 1))
+    fig = Visualizer().plot_landscape_map(data, shapes, "place", "value")
+    assert list(tops(fig)) == ["outer", "inner"]
+    top = [t for t in fig.data if t.text and "outer" in t.text][-1]
+    assert list(top.x).count(None) == 1  # The outline and the hole
+
+
+@pytest.mark.parametrize("values, message", [([1, -2, 3], "plot_region_map"), ([0, 0, 0], "zero everywhere")])
+def test_landscape_needs_positive_values(values, message, totals):
+    with pytest.raises(ValueError, match=message):
+        Visualizer().plot_landscape_map(totals.assign(value=values), TOTALS_MAP, "group", "value")
+
+
+def test_region_map_centers_the_scale_on_zero(totals):
+    fig = Visualizer().plot_region_map(totals.assign(value=[-1, 4, 2]), TOTALS_MAP, "group", "value")
+    scale = fig.data[-1].marker
+    assert (scale.cmin, scale.cmax) == (-4, 4)
+    fig = Visualizer().plot_region_map(totals, TOTALS_MAP, "group", "value")
+    assert (fig.data[-1].marker.cmin, fig.data[-1].marker.cmax) == (1, 3)
+    assert {t.text: t.fillcolor for t in fig.data[:-1]}["<b>Empty</b><br>value: No data"] == "#E0E0E0"
+
+
+def test_region_map_of_equal_values(totals):
+    fig = Visualizer().plot_region_map(totals.assign(value=5), TOTALS_MAP, "group", "value")
+    assert len({t.fillcolor for t in fig.data[:-1]}) == 2  # One color, and grey for no data
+
+
+def test_map_joins_areas_with_the_same_name():
+    shapes = area_map(square("a", 0, 0), square("a", 3, 0), square("b", 0, 3), square(None, 3, 3), square(None, 6, 3))
+    fig = Visualizer().plot_region_map(pd.DataFrame({"place": ["a"], "value": [1]}), shapes, "place", "value")
+    assert len(fig.data) == 5  # a, b, two areas without a name, and the scale
+
+
+def test_map_names_match_without_case_and_accents():
+    features = [square("Parañaque", 0, 0, code=7)]
+    labels, keys = match_places(features, ["  PARANAQUE "], "city")
+    assert labels == ["Parañaque"]
+    assert match_places(features, [7.0], "code")[1] == ["7"]
+
+
+@pytest.mark.parametrize("names, options, message", [
+    (["Low", "Hihg", "zzz"], {}, r"2 of 3 places in 'place' are not on the map: 'Hihg' \(did you mean 'High'\?\), 'zzz'"),
+    (["x", "y", "z"], {}, r"No place in 'place' is on the map, such as 'x'.*name \('Low'\)"),
+    (["Low", "low ", "High"], {}, "one row per category"),
+    (["Low", "High", "mid"], {"geojson_key": "code"}, "no property 'code'. It has: name"),
+])
+def test_places_that_do_not_fit_the_map_are_explained(names, options, message):
+    data = pd.DataFrame({"place": names, "value": [1, 2, 3]})
+    for method in (Visualizer().plot_region_map, Visualizer().plot_landscape_map):
+        with pytest.raises(ValueError, match=message):
+            method(data, TOTALS_MAP, "place", "value", **options)
+
+
+def test_map_can_be_a_file_an_address_or_a_geodataframe(tmp_path, totals):
+    path = tmp_path / "map.geojson"
+    path.write_text(json.dumps(TOTALS_MAP), encoding="utf-8")
+    frame = type("GeoDataFrame", (), {"__geo_interface__": TOTALS_MAP})()
+    figures = [
+        Visualizer().plot_region_map(totals, source, "group", "value").to_json()
+        for source in (TOTALS_MAP, path, str(path), path.as_uri(), frame)
+    ]
+    assert len(set(figures)) == 1
+
+
+@pytest.mark.parametrize("geojson, message", [
+    ({"type": "Topology"}, "TopoJSON"),
+    ({"type": "FeatureCollection", "features": []}, "FeatureCollection with Polygon"),
+    ([1], "FeatureCollection with Polygon"),
+    (area_map(square("low", 500000, 1600000), square("high", 0, 0), square("mid", 1, 1)), "degrees"),
+])
+def test_unusable_maps_raise_clear_error(geojson, message, totals):
+    with pytest.raises(ValueError, match=message):
+        Visualizer().plot_region_map(totals, geojson, "group", "value")
+
+
+def test_map_across_the_180th_meridian_stays_in_one_piece():
+    shapes = area_map(square("west", 178, -17), square("east", -180, -17))
+    data = pd.DataFrame({"place": ["west", "east"], "value": [1, 2]})
+    west, east = sorted(Visualizer().plot_region_map(data, shapes, "place", "value").data[:-1], key=lambda t: -("west" in t.text))
+    assert 0 < min(east.x) - max(west.x) < max(west.x) - min(west.x) + 1
+
+
+def test_map_labels_stay_apart_and_inside():
+    names = [f"Place number {i}" for i in range(16)]
+    shapes = area_map(*(square(name, i % 4, i // 4) for i, name in enumerate(names)))
+    data = pd.DataFrame({"place": names, "value": range(1, 17)})
+    for viz in (Visualizer(), Visualizer(width=700, height=450)):
+        fig = viz.plot_landscape_map(data, shapes, "place", "value")
+        labels = fig.layout.annotations
+        assert labels[0].text == "<b>Place number 15</b><br>16"
+        for side in ("left", "right"):
+            heights = sorted(label.ay for label in labels if label.xanchor == side)
+            assert all(b - a > 30 for a, b in zip(heights, heights[1:]))
+        assert all(0 < label.ax < fig.layout.xaxis.range[1] for label in labels)
+
+
+def test_bubble_areas_follow_the_values():
+    data = pd.DataFrame({"lat": [1, 2, 3, 4], "lon": [5, 6, 7, 8], "sales": [1, 4, 16, None], "shop": list("abcd")})
+    fig = Visualizer().plot_bubble_map(data, "lat", "lon", "sales", "shop")
+    bubbles = fig.data[0]
+    assert list(bubbles.marker.size / bubbles.marker.size[-1]) == [4, 2, 1]
+    assert list(bubbles.text) == ["c 16", "b 4", "a 1"]
+    assert list(fig.layout.xaxis.ticktext) == ["5°E", "5.5°E", "6°E", "6.5°E", "7°E"]
+
+
+def test_bubble_map_draws_land_below():
+    data = pd.DataFrame({"lat": [0.5], "lon": [0.5]})
+    land, bubbles = Visualizer().plot_bubble_map(data, "lat", "lon", geojson=TOTALS_MAP).data
+    assert min(land.x[:5]) < bubbles.x[0] < max(land.x[:5])
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"lat": [120.9]}, "other way around"), ({"sales": [-1]}, "negative"), ({"lat": ["14"]}, "'lat' must be numerical"),
+])
+def test_unusable_positions_raise_clear_error(change, message):
+    data = pd.DataFrame({"lat": [14.6], "lon": [120.9], "sales": [1]}).assign(**change)
+    with pytest.raises(ValueError, match=message):
+        Visualizer().plot_bubble_map(data, "lat", "lon", "sales")
+
+
+def test_simplify_keeps_corners():
+    edge = np.array([[0, 0], [1, 0.01], [2, 0], [2, 2], [1, 2.01], [0, 2], [0, 0]], dtype=float)
+    assert simplify(edge, 0.1).tolist() == [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]
+
+
+def test_map_numbers():
+    numbers = (14_001_751, 999_960, 310_400, 10_480, 4200, 12.34, 0, -2_500_000, 3e9)
+    assert [short_number(n) for n in numbers] == ["14.0M", "1.0M", "310K", "10.5K", "4,200", "12.3", "0", "-2.5M", "3.0B"]
+    assert tick_values(-24, 24) == [-20, -10, 0, 10, 20]
+    assert tick_values(0, 14e6, root=True) == [200000, 2e6, 5e6, 1e7]

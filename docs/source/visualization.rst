@@ -57,6 +57,15 @@ When does it happen, and what goes together?
    correlation_map: compare every pair of numbers
    correlation_with_target: focus on one number
 
+Where does it happen?
+---------------------
+
+.. chart-list::
+
+   landscape_map: see where totals pile up
+   region_map: compare rates between places
+   bubble_map: show stores, cities or survey sites
+
 What are people saying?
 -----------------------
 

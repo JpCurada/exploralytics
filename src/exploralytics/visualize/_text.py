@@ -133,7 +133,7 @@ def group_related(similarity: np.ndarray) -> list:
     return groups[0]
 
 
-def place_labels(x, y, labels, width: float = None, positions=("top center",), avoid_points: bool = False) -> list:
+def place_labels(x, y, labels, width: float = None, positions=("top center",), avoid_points: bool = False, radius=0) -> list:
     """
     Choose where each label fits next to its point, in pixels, without covering an earlier one.
 
@@ -149,6 +149,8 @@ def place_labels(x, y, labels, width: float = None, positions=("top center",), a
         Plotly text positions to try, in order
     avoid_points : bool, optional
         Whether labels may not cover other points either
+    radius : float or array-like, optional
+        Size of each point, if they are more than dots
 
     Returns
     -------
@@ -156,14 +158,15 @@ def place_labels(x, y, labels, width: float = None, positions=("top center",), a
         The position of each label, or None if it does not fit
     """
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    radius = np.broadcast_to(np.asarray(radius, dtype=float), x.shape)
     boxes, chosen = [], []
-    for center, middle, label in zip(x, y, labels):
+    for center, middle, label, reach in zip(x, y, labels, radius * 1.25):  # Plotly keeps this distance
         size = len(label) * 7.5
         options = {
-            "top center": (center - size / 2, center + size / 2, middle + 5, middle + 21),
-            "bottom center": (center - size / 2, center + size / 2, middle - 21, middle - 5),
-            "middle right": (center + 7, center + 7 + size, middle - 8, middle + 8),
-            "middle left": (center - 7 - size, center - 7, middle - 8, middle + 8),
+            "top center": (center - size / 2, center + size / 2, middle + reach + 5, middle + reach + 21),
+            "bottom center": (center - size / 2, center + size / 2, middle - reach - 21, middle - reach - 5),
+            "middle right": (center + reach + 7, center + reach + 7 + size, middle - 8, middle + 8),
+            "middle left": (center - reach - 7 - size, center - reach - 7, middle - 8, middle + 8),
         }
         fitting = None
         for position in positions:
@@ -172,7 +175,9 @@ def place_labels(x, y, labels, width: float = None, positions=("top center",), a
                 continue
             if any(right >= b[0] and left <= b[1] and top >= b[2] and bottom <= b[3] for b in boxes):
                 continue
-            if avoid_points and ((x > left - 3) & (x < right + 3) & (y > bottom - 2) & (y < top + 2)).any():
+            if avoid_points and (
+                (x + radius > left - 3) & (x - radius < right + 3) & (y + radius > bottom - 2) & (y - radius < top + 2)
+            ).any():
                 continue
             fitting = position
             boxes.append((left, right, bottom, top))
