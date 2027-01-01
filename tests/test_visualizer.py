@@ -1,3 +1,4 @@
+import importlib
 import re
 import runpy
 from pathlib import Path
@@ -139,6 +140,28 @@ def test_highlight_more_bars_than_exist():
 def test_versions_match():
     declared = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M)
     assert declared.group(1) == exploralytics.__version__
+
+
+def test_every_chart_is_documented():
+    charts = {name for name in dir(Visualizer) if name.startswith("plot_")}
+    tour = (ROOT / "examples" / "tour.ipynb").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    pages = [path.read_text(encoding="utf-8") for path in (ROOT / "docs" / "source").rglob("*.rst")]
+    assert charts == set(re.findall(r"fig = viz\.(plot_\w+)", tour))
+    assert charts == {f"plot_{name}" for page in pages for name in re.findall(r"^\.\. chart:: (\w+)", page, re.M)}
+    assert charts == {f"plot_{path.stem}" for path in (ROOT / "docs" / "images").glob("*.png")}
+    assert charts <= set(re.findall(r"`(plot_\w+)`", readme))
+
+
+def test_examples_need_only_the_sample_data(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "docs"))
+    monkeypatch.setattr(go.Figure, "show", lambda fig: None)
+    tour = importlib.import_module("tour")
+    sample = {}
+    for cell in tour.read_sample_data():
+        exec(cell, sample)
+    for chart in tour.read_charts().values():
+        exec(chart["code"], dict(sample))
 
 
 def test_split_violin_puts_groups_on_opposite_sides(df):

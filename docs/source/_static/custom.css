@@ -1,0 +1,144 @@
+/* Atkinson Hyperlegible keeps similar letters and digits apart, which suits code and numbers */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('fonts/atkinson-hyperlegible-next.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Mono';
+  src: url('fonts/atkinson-hyperlegible-mono.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* ---------- Text ---------- */
+
+.main, .content { min-width: 0; }
+.content { width: 51rem; max-width: 100%; }
+article { line-height: 1.6; }
+article p, article li, article dd { max-width: 44rem; text-wrap: pretty; }
+article h1, article h2, article h3 { color: var(--color-heading); text-wrap: balance; }
+article h1 { font-size: 2.5rem; font-weight: 750; line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 1.25rem; }
+article h2 { font-size: 1.625rem; font-weight: 700; margin-top: 3rem; }
+article h3 { font-size: 1.25rem; font-weight: 700; margin-top: 2.25rem; }
+body div.highlight, body div.highlight pre { background: var(--color-code-background); }
+div.highlight pre { border-radius: 4px; }
+
+.sidebar-tree .caption, .toc-title { text-transform: none; font-size: 0.875rem; }
+.sidebar-brand { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.75rem; }
+.sidebar-logo-container { margin: 0; flex: none; }
+.sidebar-logo { width: 2.25rem; margin: 0; }
+.sidebar-brand-text { font-size: 1.25rem; font-weight: 700; margin: 0; color: var(--color-heading); }
+
+:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 2px; }
+
+/* ---------- One chart ---------- */
+
+.chart { margin: 1.5rem 0 1rem; }
+/* Charts are drawn on white, so they keep a white plate in dark mode */
+.chart-plate { background: #fff; border: 1px solid var(--color-background-border); overflow-x: auto; }
+.chart-plate:focus-visible { outline: 3px solid #1c6b60; outline-offset: -3px; }
+.chart-plate img { display: block; width: 100%; height: auto; }
+.chart-button {
+  margin-top: 0.75rem; padding: 0.6rem 1rem; min-height: 44px;
+  font: inherit; font-weight: 650; cursor: pointer;
+  color: var(--color-brand-primary); background: none;
+  border: 2px solid currentColor; border-radius: 4px;
+}
+.chart-button:hover { color: var(--color-background-primary); background: var(--color-brand-primary); }
+.chart-button[aria-disabled=true] { opacity: 0.6; cursor: progress; }
+.chart-button[hidden] { display: none; }
+.chart-status { margin: 0.5rem 0 0; color: var(--color-foreground-secondary); }
+.chart-status:empty { display: none; }
+
+/* ---------- All charts ---------- */
+
+.chart-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.75rem 1.5rem;
+  list-style: none; padding: 0; margin: 1.25rem 0 0;
+}
+.chart-list li { margin: 0; }
+.chart-list a { display: block; text-decoration: none; }
+.chart-list img { display: block; width: 100%; height: auto; aspect-ratio: 19 / 12; object-fit: contain; background: #fff; border: 1px solid var(--color-background-border); }
+.chart-question { display: block; margin-top: 0.6rem; font-weight: 650; line-height: 1.3; }
+.chart-list a:hover .chart-question { text-decoration: underline; }
+.chart-list a:hover img { border-color: var(--color-brand-primary); }
+.chart-name { display: block; color: var(--color-foreground-secondary); }
+
+/* ---------- Home: pick a question, see its chart ---------- */
+
+.content:has(.picker) { width: 68rem; }
+.picker {
+  --list: 19rem; --gap: 2.5rem;
+  display: grid; grid-template-columns: var(--list) minmax(0, 1fr); column-gap: var(--gap);
+  grid-template-rows: repeat(6, min-content) 1fr;
+  border: 0; margin: 2rem 0 0; padding: 0; min-width: 0;
+}
+.picker legend { padding: 0; margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 700; color: var(--color-heading); }
+.picker input { position: absolute; opacity: 0; pointer-events: none; }
+.picker label {
+  grid-column: 1; position: relative; display: flex; align-items: center;
+  min-height: 3.25rem; padding: 0.4rem 0 0.4rem 2rem; line-height: 1.3; cursor: pointer;
+}
+/* The mark of a dumbbell chart: an open start, and for the chosen question a line to its answer */
+.picker label::before {
+  content: ''; position: absolute; left: 0.1rem; top: 50%; translate: 0 -50%; z-index: 1;
+  width: 0.7rem; height: 0.7rem; border-radius: 50%;
+  border: 3px solid var(--color-ring); background: var(--color-background-primary);
+}
+.picker label:hover { color: var(--color-brand-content); }
+.picker input:checked + label { font-weight: 700; color: var(--color-heading); }
+.picker input:checked + label::before { border-color: var(--color-mark); background: var(--color-mark); }
+.picker input:checked + label::after {
+  content: ''; flex: 1 0 0; height: 4px; margin: 0 calc(-1 * var(--gap)) 0 0.75rem; background: var(--color-mark);
+}
+.picker input:focus-visible + label { outline: 3px solid var(--color-ring); outline-offset: -2px; }
+.picker-answer { display: none; grid-column: 2; grid-row: 1 / 8; min-width: 0; }
+.picker input:checked + label + .picker-answer { display: block; }
+
+@media (max-width: 63em) {
+  .picker { --list: 15rem; --gap: 1.5rem; }
+}
+@media (max-width: 46em) {
+  article h1 { font-size: 2rem; }
+  .picker { display: block; }
+  .picker label { min-height: 44px; }
+  .picker input:checked + label::after { display: none; }
+  .picker-answer { margin: 0.5rem 0 1.25rem; }
+  .chart-plate .js-plotly-plot { width: 760px; }
+}
+
+/* ---------- Data and parameters of a chart ---------- */
+
+article p.rubric { margin: 1.75rem 0 0.5rem; font-size: 1.0625rem; font-weight: 700; color: var(--color-heading); text-transform: none; }
+.table-wrapper { margin: 0.75rem 0 1rem; }
+table.docutils { box-shadow: none; border-radius: 0; font-size: 0.9375rem; line-height: 1.45; }
+table.docutils th { text-align: left; background: var(--color-background-secondary); color: var(--color-heading); }
+table.docutils td, table.docutils th { padding: 0.4rem 0.75rem; }
+.table-wrapper table.docutils { margin-left: 0; }
+.data-table { font-variant-numeric: tabular-nums; }
+.data-table th { white-space: nowrap; }
+/* The row of parameters belongs to the names above it */
+.data-table thead tr + tr th { padding-top: 0; font-weight: 400; }
+.parameter-table { width: 100%; }
+.parameter-table td:nth-child(-n + 2) { white-space: nowrap; }
+.parameter-table td:nth-child(2) code { white-space: normal; }
+
+/* ---------- Code ---------- */
+
+/* Darker or lighter than the Pygments styles, whose contrast is below 4.5:1 here */
+body .highlight :is(.c, .c1, .cm) { color: var(--color-code-comment) !important; }
+body .highlight :is(.mi, .mf) { color: var(--color-code-number) !important; }
+body .highlight .nn { color: var(--color-code-module) !important; }
+body .highlight .si { color: var(--color-code-braces) !important; }
+body .highlight .gp { color: var(--color-code-prompt) !important; }
+
+/* The copy button appears on hover, which keyboards and touch screens do not have */
+.highlight button.copybtn:focus-visible { opacity: 1; outline: 3px solid var(--color-ring); }
+@media (hover: none) { .highlight button.copybtn { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; }
+}

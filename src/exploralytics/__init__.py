@@ -1,24 +1,15 @@
 """
-Exploralytics
-------------
+Exploralytics: ready-made Plotly charts for exploring data, each from one method call.
 
-A Python toolkit for data exploration and visualization.
-
-Quick Start:
     from exploralytics import Visualizer
-    
+
     viz = Visualizer()
-    viz.plot_histograms(df, title='My Analysis')
-    viz.plot_correlation_map(df)
+    viz.explore(df)                                    # Chooses charts for your data
+    viz.plot_hbar(df, x_col='product', y_col='sales')  # Or draw the one you want
 
-Main features:
-- Simple interface for common data visualizations
-- Consistent styling across all plots
-- Built on Plotly for interactive plots
-- Smart defaults with easy customization
+Every method returns a Plotly figure.
 
-For examples and documentation:
-https://github.com/JpCurada/exploralytics
+Documentation: https://exploralytics.readthedocs.io
 """
 
 from .visualize import Visualizer

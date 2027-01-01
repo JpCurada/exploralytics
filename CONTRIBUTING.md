@@ -25,7 +25,7 @@ All tests should pass before you change anything.
 1. Create a branch: `git checkout -b add-ridgeline-chart`
 2. Make the change, and add a test that fails without it.
 3. Run `python -m pytest`.
-4. Add a line to the top section of `CHANGELOG.md`. Start an `## Unreleased` section if there is none.
+4. Add a line to the top section of `CHANGELOG.md`. Start an `## [Unreleased]` section if there is none, as the top one may already be released.
 5. Open a pull request. Tests run automatically on several versions of Python and Plotly.
 
 Commit messages start with a type, such as `feat: add ridgeline chart`. The others are `fix`, `docs`, `test`, `refactor`, `ci` and `chore`.
@@ -44,9 +44,10 @@ All charts are methods of `Visualizer` in `src/exploralytics/visualize/visualize
 Then:
 
 1. Add the chart to `PLOTS` in `tests/test_visualizer.py`, which runs the shared checks on it. Add a test of your own for the values it draws.
-2. Document it in `docs/source/visualization.rst` and `docs/source/examples.rst`.
-3. Add it to `examples/tour.ipynb`, in a cell that starts with `fig = viz.plot_...`.
-4. Create its image with `pip install kaleido` and `python docs/make_images.py`, and add it to the table in `README.md`.
+2. Add it to `examples/tour.ipynb`, in a cell with `fig = viz.plot_...` and a `title` that asks a question. The documentation takes its code and charts from there, so the cell may only use the sample data.
+3. Create its image with `pip install kaleido` and `python docs/make_images.py`. Commit only the images that you meant to change.
+4. Describe it on the page in `docs/source/charts` that fits, followed by `.. chart:: name` and `:data:` with the shape of the data it needs. That adds the chart, its first rows, its code and a table of its parameters, which comes from the docstring.
+5. Add `name: what it is for` under the matching question in `docs/source/visualization.rst`, and to the table in `README.md`.
 
 **Look at the image.** Tests cannot see overlapping labels. Try long names, many categories and a small size such as `Visualizer(width=700, height=450)`.
 
@@ -54,10 +55,17 @@ Then:
 
 ```bash
 pip install -r docs/requirements.txt
-python -m sphinx docs/source docs/build
+python -m sphinx -W docs/source docs/build
 ```
 
-Then open `docs/build/index.html`.
+Then open `docs/build/index.html`. `-W` turns warnings into errors, as Read the Docs does.
+
+| To change | Edit |
+| --- | --- |
+| Text of the pages | `docs/source/*.rst` and `docs/source/charts/*.rst` |
+| Example code, titles and data | `examples/tour.ipynb` |
+| Options of a method | Its docstring in `visualizer.py` |
+| Colors and fonts of the site | `docs/source/conf.py` and `docs/source/_static/custom.css` |
 
 ## Code of conduct
 

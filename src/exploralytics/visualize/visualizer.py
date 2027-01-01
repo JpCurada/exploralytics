@@ -42,34 +42,26 @@ EMPTY_COLOR = "#E0E0E0"
 
 class Visualizer:
     """
-    A class to create and customize data visualizations using Plotly.
+    Draws charts that share one style. Each method returns a Plotly figure.
 
-    This class provides methods to generate various plots with consistent styling and formatting. It allows customization of plot colors, dimensions, templates, and other visual elements.
-
-    Attributes
+    Parameters
     ----------
-    color : str
-        Color code for plot elements (default: "#94C973")
-    height : int
-        Height of the plot in pixels (default: 768)
-    width : int
-        Width of the plot in pixels (default: 1366)
-    template : str
-        Plotly template name (default: "simple_white")
-    colorscale : list
-        Colorscale for the plot (default: px.colors.diverging.Earth)
+    color : str, optional
+        Main color of the charts (default: "#94C973")
+    height : int, optional
+        Height in pixels. Some charts grow to fit their rows (default: 768)
+    width : int, optional
+        Width in pixels (default: 1366)
+    template : str, optional
+        Name of a Plotly template (default: "simple_white")
+    colorscale : list, optional
+        Colors of the correlation map (default: px.colors.diverging.Earth)
     texts_font_style : str, optional
-        Font style for text elements in the plot (default: None)
-
-    title_bold : bool
-        Flag to set the plot title in bold (default: False)
-
-    Methods
-    -------
-    __init__(color="#94C973", height=768, width=1366, template="simple_white", colorscale=px.colors.diverging.Earth, texts_font_style=None, title_bold=False)
-        Initializes the Visualizer with the specified parameters.
+        Font of all text. If None, uses the font of the template
+    title_bold : bool, optional
+        Whether titles are bold (default: False)
     """
-    
+
     def __init__(
         self, 
         color = "#94C973", 
@@ -272,7 +264,7 @@ class Visualizer:
         df : pandas.DataFrame
             Input dataframe containing the data to plot
         specific_cols : list, optional
-            List of specific columns to plot (default: empty list, plots all numerical columns)
+            Columns to plot. If not given, plots all numerical columns
         num_cols : int, optional
             Number of columns in the subplot grid (default: 1)
         title : str, optional
@@ -285,10 +277,6 @@ class Visualizer:
             Whether to show mean line on histograms (default: False)
         show_median : bool, optional
             Whether to show median line on histograms (default: False)
-        font_family : str, optional
-            Font family for text elements (default: None)
-        title_bold : bool, optional
-            Whether to make title text bold (default: False)
         
         Returns
         -------
@@ -507,9 +495,9 @@ class Visualizer:
         footer : str, optional
             Text to show at bottom of plot
         positive_color : str, optional
-            Bar color for positive and zero correlations (default: '#2E75B6')
+            Bar color for positive and zero correlations (default: '#2E75B6'). New in version 1.4.0
         negative_color : str, optional
-            Bar color for negative correlations (default: '#FF9999')
+            Bar color for negative correlations (default: '#FF9999'). New in version 1.4.0
 
         Returns
         -------
@@ -603,17 +591,17 @@ class Visualizer:
         x_col : str
             Name of column to show on y-axis of plot
         y_col : str, optional
-            Name of column for bar lengths. If None, shows value counts of x_col
+            Name of column for bar lengths, with one row per category. If None, counts the rows of x_col
         title : str, optional
             Main title of plot (default: "How distributed are the categories?")
         subtitle : str, optional
             Subtitle shown below main title (default: "Horizontal bar plot of categories")
         footer : str, optional
             Text to show at bottom of plot
-        top_n : int, optional
-            Number of bars to show. If None, shows all
         add_hline : bool, optional
             Whether to add mean line (default: False)
+        top_n : int, optional
+            Number of bars to show. If None, shows all
         highlight_top_n : tuple, optional 
             Tuple of (n, hex color code) to highlight top n bars
         highlight_low_n : tuple, optional
@@ -1531,7 +1519,7 @@ class Visualizer:
             Color of the line where the value fell (default: "#E76F51")
         top_n : int, optional
             Keep only the n categories whose value changed the most, up or down.
-            If None, every category is drawn
+            If None, every category is drawn. New in version 1.4.0
 
         Returns
         -------
@@ -1648,7 +1636,8 @@ class Visualizer:
         footer : str, optional
             Text to show at bottom of plot
         top_n : int, optional
-            Keep only the n drivers with the biggest swing. If None, every driver is drawn
+            Keep only the n drivers with the biggest swing. If None, every driver is
+            drawn. New in version 1.4.0
 
         Returns
         -------

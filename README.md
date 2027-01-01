@@ -5,51 +5,26 @@
 [![Documentation](https://readthedocs.org/projects/exploralytics/badge/?version=latest)](https://exploralytics.readthedocs.io/en/latest/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)
 
-**22 ready-made charts for exploring data, each from one method call.** Pass a pandas DataFrame, get an interactive Plotly figure with sorting, labels and layout already done.
+**Ask your data a question, and get a finished chart.** Exploralytics has 22 ready-made charts for pandas DataFrames, each from one method call. Every chart is an interactive Plotly figure with sorting, labels and layout already done.
 
 ```bash
 pip install exploralytics
 ```
 
-**[Try every chart in your browser](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)**, with nothing to install.
-
 <table>
   <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/treemap_bar.png" alt="Treemap bar chart"><br><b>Treemap bar</b><br><code>plot_treemap_bar</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/dumbbell.png" alt="Dumbbell chart"><br><b>Dumbbell</b><br><code>plot_dumbbell</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/stream.png" alt="Stream chart"><br><b>Stream</b><br><code>plot_stream</code></td>
+    <td align="center" width="33%"><a href="https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-dumbbell"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/dumbbell.png" alt="Which products grew?"></a><br><b>Which products grew?</b><br><code>plot_dumbbell</code></td>
+    <td align="center" width="33%"><a href="https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-stream"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/stream.png" alt="When do we sell the most?"></a><br><b>When do we sell the most?</b><br><code>plot_stream</code></td>
+    <td align="center" width="33%"><a href="https://exploralytics.readthedocs.io/en/latest/charts/distributions.html#chart-raincloud"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/raincloud.png" alt="How long does shipping take?"></a><br><b>How long does shipping take?</b><br><code>plot_raincloud</code></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/raincloud.png" alt="Raincloud chart"><br><b>Raincloud</b><br><code>plot_raincloud</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/tornado.png" alt="Tornado chart"><br><b>Tornado</b><br><code>plot_tornado</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/scatter_density.png" alt="Scatter with density chart"><br><b>Scatter with density</b><br><code>plot_scatter_density</code></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/split_violin.png" alt="Split violin chart"><br><b>Split violin</b><br><code>plot_split_violin</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/sunburst.png" alt="Sunburst chart"><br><b>Sunburst</b><br><code>plot_sunburst</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/heatmap_with_totals.png" alt="Heatmap with totals chart"><br><b>Heatmap with totals</b><br><code>plot_heatmap_with_totals</code></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/waffle.png" alt="Waffle chart"><br><b>Waffle</b><br><code>plot_waffle</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/hbar.png" alt="Horizontal bars chart"><br><b>Horizontal bars</b><br><code>plot_hbar</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/dot.png" alt="Dot plot chart"><br><b>Dot plot</b><br><code>plot_dot</code></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/histograms.png" alt="Histograms chart"><br><b>Histograms</b><br><code>plot_histograms</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/correlation_map.png" alt="Correlation map chart"><br><b>Correlation map</b><br><code>plot_correlation_map</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/correlation_with_target.png" alt="Correlation with a target chart"><br><b>Correlation with a target</b><br><code>plot_correlation_with_target</code></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/missing_values.png" alt="Missing values chart"><br><b>Missing values</b><br><code>plot_missing_values</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/top_words.png" alt="Top words chart"><br><b>Top words</b><br><code>plot_top_words</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/word_comparison.png" alt="Word comparison chart"><br><b>Word comparison</b><br><code>plot_word_comparison</code></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/word_pairs.png" alt="Word pairs chart"><br><b>Word pairs</b><br><code>plot_word_pairs</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/word_spread.png" alt="Word spread chart"><br><b>Word spread</b><br><code>plot_word_spread</code></td>
-    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/embeddings.png" alt="Embeddings chart"><br><b>Embeddings</b><br><code>plot_embeddings</code></td>
+    <td align="center" width="33%"><a href="https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-treemap_bar"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/treemap_bar.png" alt="How did sales and their mix change?"></a><br><b>How did sales and their mix change?</b><br><code>plot_treemap_bar</code></td>
+    <td align="center" width="33%"><a href="https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-tornado"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/tornado.png" alt="What should we worry about first?"></a><br><b>What should we worry about first?</b><br><code>plot_tornado</code></td>
+    <td align="center" width="33%"><a href="https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_cloud"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/word_cloud.png" alt="What do customers talk about?"></a><br><b>What do customers talk about?</b><br><code>plot_word_cloud</code></td>
   </tr>
 </table>
+
+**[Read the documentation](https://exploralytics.readthedocs.io/en/latest/)** or **[try every chart in your browser](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)**, with nothing to install.
 
 ## Start with one line
 
@@ -67,6 +42,20 @@ charts.write_html('report.html')   # Saves them as one page to share
 
 It shows missing values, distributions, common categories, top words and correlations, then points out the strongest correlation and the biggest difference between groups. Columns it leaves out, such as IDs, are listed with the reason. Each chart is a normal figure that you can edit, such as `charts['histograms']`.
 
+## Find a chart by question
+
+| What do you want to know? | Charts |
+| --- | --- |
+| What is in this data? | [`plot_missing_values`](https://exploralytics.readthedocs.io/en/latest/charts/overview.html#chart-missing_values), [`plot_histograms`](https://exploralytics.readthedocs.io/en/latest/charts/overview.html#chart-histograms) |
+| How are the values spread? | [`plot_raincloud`](https://exploralytics.readthedocs.io/en/latest/charts/distributions.html#chart-raincloud), [`plot_split_violin`](https://exploralytics.readthedocs.io/en/latest/charts/distributions.html#chart-split_violin), [`plot_scatter_density`](https://exploralytics.readthedocs.io/en/latest/charts/distributions.html#chart-scatter_density) |
+| Which is bigger? | [`plot_hbar`](https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-hbar), [`plot_dot`](https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-dot) |
+| What changed, or could change? | [`plot_dumbbell`](https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-dumbbell), [`plot_tornado`](https://exploralytics.readthedocs.io/en/latest/charts/comparisons.html#chart-tornado) |
+| What is it made of? | [`plot_waffle`](https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-waffle), [`plot_sunburst`](https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-sunburst), [`plot_treemap_bar`](https://exploralytics.readthedocs.io/en/latest/charts/parts.html#chart-treemap_bar) |
+| When does it happen, and what goes together? | [`plot_stream`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-stream), [`plot_heatmap_with_totals`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-heatmap_with_totals), [`plot_correlation_map`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-correlation_map), [`plot_correlation_with_target`](https://exploralytics.readthedocs.io/en/latest/charts/patterns.html#chart-correlation_with_target) |
+| What are people saying? | [`plot_top_words`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-top_words), [`plot_word_comparison`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_comparison), [`plot_word_pairs`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_pairs), [`plot_word_spread`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_spread), [`plot_word_cloud`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-word_cloud), [`plot_embeddings`](https://exploralytics.readthedocs.io/en/latest/charts/text.html#chart-embeddings) |
+
+[Choose a chart](https://exploralytics.readthedocs.io/en/latest/visualization.html) shows a picture of each. Every chart page has the data it needs, the code and all parameters. If your table has a different shape, see [Prepare your data](https://exploralytics.readthedocs.io/en/latest/data.html).
+
 ## Text, in English and Filipino
 
 Reviews, comments and survey answers need no cleaning first. Common English and Filipino words are left out, so Taglish text works too. The word lists were [checked against NLTK and stopwords-iso](https://github.com/JpCurada/exploralytics/blob/main/src/exploralytics/visualize/_stopwords.py):
@@ -82,9 +71,7 @@ Visualizer().plot_top_words(reviews, 'review')   # delivery, seller, sulit
 
 Use `ngram=2` for phrases, `plot_word_comparison` to see what two groups say differently, and `plot_word_pairs` for words that are used together. It works best for languages written in the Latin alphabet.
 
-`plot_word_cloud` draws a word cloud where place and color mean something. Words that are used together form an island:
-
-<p align="center"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/word_cloud.png" alt="Word cloud with one island per theme" width="80%"></p>
+`plot_word_cloud` draws a word cloud where place and color mean something: words that are used together form an island.
 
 Have embeddings from a model or an API? `plot_embeddings(df, vectors, text_col='review')` maps them, so that similar rows are close together.
 
@@ -155,14 +142,9 @@ viz = Visualizer(
 )
 ```
 
-All charts take a `title`, a `subtitle` and an optional `footer`, such as the data source. See the [documentation](https://exploralytics.readthedocs.io/en/latest/) for the options of each chart.
+All charts take a `title`, a `subtitle` and an optional `footer`, such as the data source. [Style and save](https://exploralytics.readthedocs.io/en/latest/customize.html) explains highlights and how to save charts as images.
 
-## Requirements
-
-- Python 3.9 or newer
-- pandas >= 1.3.0
-- plotly >= 5.23.0
-- numpy >= 1.20.0
+Exploralytics needs Python 3.9 or newer, pandas 1.3, NumPy 1.20 and Plotly 5.23, or anything newer.
 
 ## Contributing
 

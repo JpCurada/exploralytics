@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `top_n` for `plot_dumbbell()` and `plot_tornado()`: keep only the categories that changed the most, or the drivers with the biggest swing. Thanks to [@SaltGardenia](https://github.com/SaltGardenia), [#8](https://github.com/JpCurada/exploralytics/pull/8)
 - `positive_color` and `negative_color` for `plot_correlation_with_target()`. Thanks to [@mingqian-lab](https://github.com/mingqian-lab), [#9](https://github.com/JpCurada/exploralytics/pull/9)
 
+### Changed
+- New documentation site: charts are grouped by the question they answer, and every example shows its chart, the data it needs and all parameters. Charts can be made interactive
+
 ## [1.3.0] - 2027-01-01
 
 ### Added

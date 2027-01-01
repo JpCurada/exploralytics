@@ -1,79 +1,62 @@
-Welcome to Exploralytics's documentation!
-=========================================
+:hide-toc:
 
-**Exploralytics** is a powerful data visualization library built on top of Plotly, designed to create beautiful, interactive visualizations with minimal code. It provides a consistent API and styling across different types of plots while maintaining full customization capabilities.
+.. meta::
+   :description: Exploralytics draws 22 ready-made Plotly charts for exploring data in Python, each from one method call.
 
-.. image:: https://badge.fury.io/py/exploralytics.svg
-    :target: https://badge.fury.io/py/exploralytics
-    :alt: PyPI version
+Ask your data a question
+========================
 
-.. image:: https://readthedocs.org/projects/exploralytics/badge/?version=latest
-    :target: https://exploralytics.readthedocs.io/en/latest/?badge=latest
-    :alt: Documentation Status
+Exploralytics has 22 ready-made charts for exploring data in Python. Pass a pandas DataFrame to one
+method, and get an interactive Plotly figure with sorting, labels and layout already done.
 
-Features
---------
+.. code-block:: bash
 
-* Easy-to-use interface for creating complex visualizations
-* Consistent styling and customization options
-* Interactive plots powered by Plotly
-* Automatic choice of charts for a dataframe with ``explore``
-* Support for various plot types:
-    * Missing values per column
-    * Histograms with distribution analysis
-    * Correlation matrices
-    * Feature correlation analysis
-    * Horizontal bar plots
-    * Dot plots with reference lines
-    * Split violins, rainclouds and scatter plots with a density layer
-    * Waffle charts, sunbursts and treemap bars
-    * Stream plots and heatmaps with totals
-    * Dumbbell and tornado charts
-    * Top words, word comparison, word pairs, word spread and word clouds for text
-    * Maps of embeddings
+   pip install exploralytics
 
-Getting Started
----------------
+.. chart-picker::
 
-To get started with Exploralytics, check out the following sections:
+   dumbbell
+   stream
+   raincloud
+   tornado
+   heatmap_with_totals
+   word_cloud
+
+Where to go next
+----------------
+
+- **New here?** :doc:`usage` takes you from a DataFrame to a finished chart.
+- **Have a table that does not fit?** :doc:`data` shows how to shape it.
+- **Know your question?** :doc:`visualization` shows all 22 charts, grouped by what they answer.
+- **Want to try it first?** `Open the tour in Colab <https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb>`_
+  and run every chart in your browser.
 
 .. toctree::
-   :maxdepth: 2
-   :caption: Contents:
+   :hidden:
+   :caption: Start
 
    installation
    usage
+   data
+   customize
+
+.. toctree::
+   :hidden:
+   :caption: Charts
+
    visualization
-   examples
+   charts/overview
+   charts/distributions
+   charts/comparisons
+   charts/parts
+   charts/patterns
+   charts/text
+
+.. toctree::
+   :hidden:
+   :caption: Reference
+
    api
-
-Quick Example
--------------
-
-Here's a quick example of using Exploralytics::
-
-    from exploralytics import Visualizer
-    import pandas as pd
-
-    # Initialize the visualizer
-    viz = Visualizer()
-
-    # Create a simple histogram
-    viz.plot_histograms(
-        df,
-        title='Data Distribution',
-        show_mean=True,
-        show_median=True
-    )
-
-Contributing
-------------
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-Indices and tables
-==================
-
-* :ref:`genindex`
-* :ref:`modindex`
-* :ref:`search`
+   examples
+   Changelog <https://github.com/JpCurada/exploralytics/blob/main/CHANGELOG.md>
+   Contributing <https://github.com/JpCurada/exploralytics/blob/main/CONTRIBUTING.md>
