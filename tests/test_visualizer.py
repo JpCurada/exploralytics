@@ -35,6 +35,7 @@ def totals():
 
 # Every plot method goes here: name -> call(viz, df, totals, **common options)
 PLOTS = {
+    "plot_missing_values": lambda v, df, totals, **kw: v.plot_missing_values(df, **kw),
     "plot_histograms": lambda v, df, totals, **kw: v.plot_histograms(df, **kw),
     "plot_correlation_map": lambda v, df, totals, **kw: v.plot_correlation_map(df, **kw),
     "plot_correlation_with_target": lambda v, df, totals, **kw: v.plot_correlation_with_target(df, "a", **kw),
@@ -407,6 +408,26 @@ def test_wrap_html_keeps_the_tags_of_a_split_word():
     assert "".join(re.sub(r"<[^>]*>", "", line) for line in lines) == url
 
 
+def test_missing_values_shows_incomplete_columns_first():
+    data = pd.DataFrame({"some": [1, None, 3, 4], "none": [1, 2, 3, 4], "most": [None, None, None, "x"]})
+    fig = Visualizer().plot_missing_values(data)
+    assert list(fig.layout.yaxis.ticktext) == ["most", "some"]
+    assert list(fig.data[0].x) == [0.75, 0.25]
+    assert list(fig.data[0].text) == ["75.0% (3)", "25.0% (1)"]
+    assert "2 of 3 columns" in fig.layout.title.text
+    assert list(Visualizer().plot_missing_values(data, top_n=1).data[0].x) == [0.75]
+
+
+def test_missing_values_does_not_round_away_the_exceptions():
+    data = pd.DataFrame({"one": [None] + [1] * 4999, "all_but_one": [1] + [None] * 4999})
+    assert list(Visualizer().plot_missing_values(data).data[0].text) == [">99.9% (4,999)", "<0.1% (1)"]
+
+
+def test_missing_values_says_when_there_are_none(totals):
+    fig = Visualizer().plot_missing_values(totals)
+    assert "No missing values" in [a.text for a in fig.layout.annotations]
+
+
 @pytest.mark.parametrize("call", [
     lambda v, df: v.plot_histograms(df, specific_cols=["grop"]),
     lambda v, df: v.plot_correlation_with_target(df, "grop"),
@@ -440,6 +461,8 @@ def test_data_without_rows_is_rejected(name, df, totals):
     (lambda v, df: v.plot_correlation_with_target(df, "group"), "'group' must be numerical"),
     (lambda v, df: v.plot_correlation_with_target(df[["a", "group"]], "a"), "compare with 'a'"),
     (lambda v, df: v.plot_hbar(df.assign(a=np.nan), "group", "a"), "no row has a value in: group, a"),
+    (lambda v, df: v.explore(df[["date"]]), "'date' holds dates"),
+    (lambda v, df: v.explore(pd.concat([df, df], axis=1)), "must be unique"),
 ])
 def test_unsuitable_columns_raise_clear_error(call, message, df):
     with pytest.raises(ValueError, match=message):
@@ -449,3 +472,76 @@ def test_unsuitable_columns_raise_clear_error(call, message, df):
 def test_data_must_be_a_dataframe():
     with pytest.raises(TypeError, match="pandas DataFrame, not list"):
         Visualizer().plot_hbar([1, 2], "a")
+
+
+@pytest.fixture
+def messy():
+    rng = np.random.default_rng(0)
+    n = 200
+    plan = rng.choice(["basic", "plus", "pro"], n)
+    price = pd.Series(plan).map({"basic": 10, "plus": 20, "pro": 40}) + rng.normal(size=n)
+    return pd.DataFrame({
+        "customer_id": rng.integers(0, 50, n),
+        "row": np.arange(n),
+        "plan": plan,
+        "price": price,
+        "tax": price * 0.12 + rng.normal(scale=0.1, size=n),
+        "visits": pd.array(rng.integers(0, 9, n), dtype="Int64"),
+        "ratio": np.where(np.arange(n) == 3, np.inf, rng.normal(size=n)),
+        "active": rng.random(n) > 0.5,
+        "churned": rng.integers(0, 2, n),
+        "email": [f"{i}@example.com" for i in range(n)],
+        "country": "PH",
+        "joined": pd.date_range("2024-01-01", periods=n),
+        "tags": [["a"]] * n,
+        "notes": [None] * n,
+    }).set_index(rng.permutation(n))
+
+
+def test_explore_picks_charts_and_explains_skipped_columns(messy):
+    before = messy.copy(deep=True)
+    charts = Visualizer().explore(messy, footer="Source: X")
+    assert list(charts) == [
+        "missing_values", "histograms", "hbar_plan", "hbar_active", "hbar_churned",
+        "correlation_map", "scatter_density", "raincloud",
+    ]
+    assert all("Source: X" in [a.text for a in fig.layout.annotations] for fig in charts.values())
+    assert [t.name for t in charts["histograms"].data] == ["price", "tax", "visits", "ratio"]
+    assert "price and tax" in charts["scatter_density"].layout.title.text
+    assert "by plan" in charts["raincloud"].layout.title.text
+    assert set(charts.skipped) == {"customer_id", "row", "email", "country", "joined", "tags", "notes"}
+    pd.testing.assert_frame_equal(messy, before)
+
+
+def test_explore_finds_no_relationships_in_noise():
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame({"x": rng.normal(size=300), "y": rng.normal(size=300), "g": rng.choice(list("abc"), 300)})
+    assert list(Visualizer().explore(data)) == ["histograms", "hbar_g", "correlation_map"]
+
+
+def test_explore_lists_what_does_not_fit():
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame({f"n{i}": rng.normal(size=30) for i in range(10)})
+    data = data.assign(g1=list("abc") * 10, g2=list("de") * 15)
+    charts = Visualizer().explore(data, max_bar_charts=1)
+    assert len(charts["histograms"].data) == 9
+    assert len(charts["histograms_2"].data) == 1
+    assert "hbar_g1" in charts and "max_bar_charts" in charts.skipped["g2"]
+
+
+def test_exploration_saves_one_page(messy, tmp_path):
+    charts = Visualizer().explore(messy.rename(columns={"email": "<b>email"}))
+    charts.write_html(tmp_path / "report.html", title="A & B", include_plotlyjs="cdn")
+    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert page.count("Plotly.newPlot(") == len(charts)
+    assert page.count("cdn.plot.ly") == 1
+    assert "A &amp; B" in page and "&lt;b&gt;email" in page
+
+
+def test_exploration_shows_every_chart(messy, monkeypatch):
+    shown = []
+    monkeypatch.setattr(go.Figure, "show", lambda fig, **kw: shown.append(fig))
+    charts = Visualizer().explore(messy)
+    assert not shown
+    charts._ipython_display_()
+    assert len(shown) == len(charts)

@@ -7,6 +7,7 @@ import numpy as np
 import plotly.express as px
 from plotly.subplots import make_subplots
 
+from . import exploration
 from ._geometry import hexbin, squarify, whole_percentages
 from .utils import (
     identify_num_rows,
@@ -117,6 +118,128 @@ class Visualizer:
             yaxis_showline=False,  # Remove x-axis line
             yaxis_ticklabelstandoff=10,  # Increase distance between tick labels and axis line
             yaxis_zeroline = False,  # Hide y-axis zero line
+        )
+
+    def explore(self, df: pd.DataFrame, footer: str = None, max_bar_charts: int = 8) -> exploration.Exploration:
+        """
+        Choose and create the charts that suit the columns of a dataframe.
+
+        Shows missing values, the distribution of every number, the most common values of
+        every category and the correlations. Adds the pair of numbers with the strongest
+        correlation, and the category whose groups differ the most, if there are any. Each
+        chart is named after the plot method that made it, so you can make your own version.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to explore, one row per observation
+        footer : str, optional
+            Text to show at bottom of every plot
+        max_bar_charts : int, optional
+            Number of category columns to show (default: 8)
+
+        Returns
+        -------
+        Exploration
+            Dictionary of figures. Its ``skipped`` attribute lists the columns without a
+            chart, and why. Use ``show()`` to see every figure outside a notebook, and
+            ``write_html(path)`` to save them as one page
+
+        Raises
+        ------
+        ValueError
+            If no column can be shown, or two columns have the same name
+
+        Examples
+        --------
+        >>> charts = viz.explore(df)
+        >>> charts["correlation_map"].update_layout(title_text="My title")
+        >>> charts.write_html("report.html")
+        """
+        return exploration.explore(self, df, footer=footer, max_bar_charts=max_bar_charts)
+
+    def plot_missing_values(
+        self,
+        df: pd.DataFrame,
+        title: str = "Which columns have missing values?",
+        subtitle: str = None,
+        footer: str = None,
+        top_n: int = None
+    ) -> go.Figure:
+        """
+        Create a horizontal bar plot with the share of missing values per column.
+
+        Shows only columns with missing values, the most incomplete one at the top. Counts
+        what pandas treats as missing, which does not include empty text.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to check
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title. If None, counts the columns with missing values
+        footer : str, optional
+            Text to show at bottom of plot
+        top_n : int, optional
+            Number of columns to show. If None, shows all
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive bar plot, which says so if there are no missing values
+        """
+        check_data(df)
+        # By position, as column names can repeat
+        missing = pd.DataFrame({
+            'name': [category_label(column) for column in df.columns],
+            'count': df.isna().sum().to_numpy(),
+        })
+        missing = missing[missing['count'] > 0].sort_values('count', ascending=False, kind='stable')
+        if subtitle is None:
+            subtitle = f"{len(missing):,} of {df.shape[1]:,} columns have missing values, out of {len(df):,} rows"
+        if top_n:
+            missing = missing.head(top_n)
+        shares = missing['count'] / len(df)
+        # Do not round a few missing values to 0%, or a few present ones to 100%
+        labels = [
+            "<0.1%" if share < 0.001 else ">99.9%" if 0.999 < share < 1 else f"{share:.1%}"
+            for share in shares
+        ]
+
+        fig = go.Figure(
+            go.Bar(
+                x=shares,
+                y=list(range(len(missing))),
+                orientation='h',
+                marker_color=self.color,
+                text=[f"{label} ({count:,})" for label, count in zip(labels, missing['count'])],
+                textposition='outside',
+                cliponaxis=False,
+                customdata=list(zip(missing['name'], missing['count'], labels)),
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>" +
+                    "Missing: %{customdata[1]:,} rows (%{customdata[2]})<extra></extra>"
+                ),
+            )
+        )
+        if missing.empty:
+            fig.add_annotation(
+                text="No missing values", x=0.5, y=0.5, xref='paper', yref='paper', showarrow=False, font_size=20
+            )
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            height=max(self.height, len(missing) * 28 + 200),
+            margin_r=130,  # Room for the label of a full bar
+            xaxis_title="Share of rows",
+            xaxis_range=[0, 1],
+            xaxis_tickformat='.0%',
+            xaxis_visible=not missing.empty,
+            yaxis_visible=not missing.empty,
+            yaxis_tickvals=list(range(len(missing))),
+            yaxis_ticktext=missing['name'].tolist(),
+            yaxis_range=[max(len(missing), 1) - 0.5, -0.5],
         )
 
     def plot_histograms(
