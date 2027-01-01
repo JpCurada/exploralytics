@@ -619,6 +619,8 @@ def test_stopword_lists_are_clean():
     for words in (ENGLISH, FILIPINO, NEGATIONS):
         assert all(word == word.lower().strip() for word in words)
     assert not NEGATIONS & (ENGLISH | FILIPINO)
+    # These can be the point of a text, see the rules in _stopwords.py
+    assert not {"gusto", "kulang", "mahusay", "marami", "sana", "bago", "man"} & (ENGLISH | FILIPINO)
 
 
 def test_top_words_counts_rows_not_uses():

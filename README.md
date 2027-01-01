@@ -69,7 +69,7 @@ It shows missing values, distributions, common categories, top words and correla
 
 ## Text, in English and Filipino
 
-Reviews, comments and survey answers need no cleaning first. Common English and Filipino words are left out, so Taglish text works too:
+Reviews, comments and survey answers need no cleaning first. Common English and Filipino words are left out, so Taglish text works too. The word lists were [checked against NLTK and stopwords-iso](https://github.com/JpCurada/exploralytics/blob/main/src/exploralytics/visualize/_stopwords.py):
 
 ```python
 reviews = pd.DataFrame({'review': [

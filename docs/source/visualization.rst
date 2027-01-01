@@ -257,8 +257,10 @@ Text
 ----
 
 These charts take a column with one text per row, such as reviews or survey answers. They
-leave out common English and Filipino words, numbers, links and mentions. Pass
-``stopwords=['word', 'two words']`` to leave out more. Words are not reduced to a stem, so
+leave out common English and Filipino words, numbers, links and mentions. The word lists were
+checked against the `NLTK stopwords corpus <https://github.com/nltk/nltk_data>`_ and
+`stopwords-iso <https://github.com/stopwords-iso/stopwords-tl>`_, and add Taglish and chat
+spellings. Pass ``stopwords=['word', 'two words']`` to leave out more. Words are not reduced to a stem, so
 "deliver" and "delivery" are counted apart. They work best for languages written in the
 Latin alphabet, with spaces between words.
 
