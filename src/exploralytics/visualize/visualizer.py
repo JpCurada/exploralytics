@@ -3162,9 +3162,18 @@ class Visualizer:
 
         rows, shown, color_name = self._color_groups(df, color_col)
         has_legend = len(rows) > 1
+        has_colorbar = 'colorbar_title' in rows[0][2]
+        keys = []
+        if size_col is not None and len(values) and values.max() > 0:
+            keys = tick_values(0, values.max(), root=True)[-3:]
+        margin_r = 130 if has_colorbar else 30
+        # The legend of sizes has its own room to the right, so that it never covers the map
+        key_left = 100 if has_colorbar else 10
+        if keys:
+            margin_r = key_left + int(largest) + 60
         margin = self._map_margin(
             title, subtitle, footer,
-            margin_r=130 if 'colorbar_title' in rows[0][2] else 30,
+            margin_r=margin_r,
             margin_t=125 if has_legend else 100,
         )
         if geojson is None:
@@ -3244,9 +3253,32 @@ class Visualizer:
                     "%{customdata[0]}%{customdata[2]}" + color_name + "%{customdata[3]}<extra></extra>"
                 ),
             ))
-        return self._finish_map(
+        fig = self._finish_map(
             go.Figure(traces), title, subtitle, footer, margin, width, height, showlegend=has_legend, **grid
         )
+        if keys:
+            self._add_size_legend(fig, keys, largest * np.sqrt(np.array(keys) / values.max()), largest, key_left)
+        return fig
+
+    def _add_size_legend(self, fig: go.Figure, keys: list, diameters, largest: float, left: float) -> None:
+        """Draw example circles with their values, stacked in the right margin."""
+        bottom = 0
+        for value, diameter in zip(keys, np.maximum(diameters, 4)):
+            row = max(diameter, 14)
+            middle = bottom + row / 2
+            fig.add_shape(
+                type='circle', xref='paper', yref='paper', xsizemode='pixel', ysizemode='pixel',
+                xanchor=1, yanchor=0,
+                x0=left + (largest - diameter) / 2, x1=left + (largest + diameter) / 2,
+                y0=middle - diameter / 2, y1=middle + diameter / 2,
+                line=dict(color="#666666", width=1),
+            )
+            fig.add_annotation(
+                text=short_number(value), xref='paper', yref='paper', x=1, y=0,
+                xshift=left + largest + 6, yshift=middle, xanchor='left', yanchor='middle',
+                showarrow=False, font_size=LABEL_SIZE,
+            )
+            bottom += row + 6
 
     def _no_data_note(self, places: list) -> str:
         """Explain grey areas, if a map has any."""

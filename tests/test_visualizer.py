@@ -1102,6 +1102,17 @@ def test_bubble_areas_follow_the_values():
     assert list(fig.layout.xaxis.ticktext) == ["5°E", "5.5°E", "6°E", "6.5°E", "7°E"]
 
 
+def test_bubble_map_size_legend_has_the_scale_of_the_map():
+    data = pd.DataFrame({"lat": [1, 2], "lon": [5, 6], "sales": [100, 400]})
+    fig = Visualizer().plot_bubble_map(data, "lat", "lon", "sales")
+    largest = max(fig.data[0].marker.size)
+    values = [float(note.text) for note in fig.layout.annotations if note.xshift]
+    widths = [circle.x1 - circle.x0 for circle in fig.layout.shapes]
+    assert len(values) >= 2
+    assert widths == pytest.approx([largest * np.sqrt(value / 400) for value in values])
+    assert not Visualizer().plot_bubble_map(data, "lat", "lon").layout.shapes
+
+
 def test_bubble_map_draws_land_below():
     data = pd.DataFrame({"lat": [0.5], "lon": [0.5]})
     land, bubbles = Visualizer().plot_bubble_map(data, "lat", "lon", geojson=TOTALS_MAP).data

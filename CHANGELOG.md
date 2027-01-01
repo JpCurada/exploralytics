@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `plot_bubble_map` shows a legend of circle sizes when `size_col` is given
 - A skill that teaches coding agents, such as Claude Code and Codex, to use the charts: `npx skills add JpCurada/exploralytics`. The documentation has an [`llms.txt`](https://exploralytics.readthedocs.io/llms.txt) for other assistants
 - `help(exploralytics)` tells which chart answers which question, and how to shape the data
 
