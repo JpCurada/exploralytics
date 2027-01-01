@@ -187,6 +187,24 @@ def test_treemap_bar_tiles_fill_each_bar(df):
         assert max(t[1] + t[2] for t in own) == pytest.approx(total)
 
 
+def test_correlation_with_target_bar_colors():
+    data = pd.DataFrame({
+        "target": [-1, 0, 1],
+        "positive": [-1, 0, 1],
+        "negative": [1, 0, -1],
+        "zero": [1, 0, 1],
+    })
+    viz = Visualizer()
+    bars = viz.plot_correlation_with_target(data, "target").data[0]
+    assert list(bars.y) == ["negative", "zero", "positive"]
+    assert list(bars.marker.color) == ["#FF9999", "#2E75B6", "#2E75B6"]
+
+    custom = viz.plot_correlation_with_target(
+        data, "target", positive_color="teal", negative_color="orange"
+    )
+    assert list(custom.data[0].marker.color) == ["orange", "teal", "teal"]
+
+
 def test_dumbbell_sorts_by_change_and_colors_direction(totals):
     fig = Visualizer().plot_dumbbell(totals, "group", "value", "later")
     up, down, start, _, labels = fig.data

@@ -92,6 +92,9 @@ Correlation Analysis
 Target Correlation
 ^^^^^^^^^^^^^^^^^^
 
+Use ``positive_color`` for positive and zero correlations (blue by default)
+and ``negative_color`` for negative correlations (light red by default).
+
 .. code-block:: python
 
    viz.plot_correlation_with_target(
