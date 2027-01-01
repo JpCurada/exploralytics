@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plot_embeddings()` for a map of embedding vectors, with PCA or t-SNE. Only t-SNE needs scikit-learn
 - `explore()` shows the top words of text columns, which it skipped before
 
+### Added
+- `plot_correlation_with_target` accepts `positive_color` and `negative_color` to customize the bar colors
+
 ### Fixed
 - `plot_tornado` no longer draws drivers more than once when the index of the data has repeated labels, such as after `pd.concat`
 

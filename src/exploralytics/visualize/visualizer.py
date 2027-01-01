@@ -484,14 +484,14 @@ class Visualizer:
         target_column: str,
         title: str = 'How correlated the features are with the target?',
         subtitle: str = 'Correlation coefficient of each feature',
-        footer: str = None
+        footer: str = None,
+        positive_color: str = '#2E75B6',
+        negative_color: str = '#FF9999'
     ) -> go.Figure:
         """
         Create a horizontal bar chart showing how each feature correlates with a target variable.
 
-        This visualization helps identify which features have strong positive or negative 
-        relationships with the target variable. Positive correlations are shown in blue,
-        negative in light red. Values range from -1 (perfect negative correlation) to 
+        Values range from -1 (perfect negative correlation) to
         1 (perfect positive correlation).
 
         Parameters
@@ -506,6 +506,10 @@ class Visualizer:
             Subtitle to display below main title (default: 'Correlation coefficient of each feature')
         footer : str, optional
             Text to show at bottom of plot
+        positive_color : str, optional
+            Bar color for positive and zero correlations (default: '#2E75B6')
+        negative_color : str, optional
+            Bar color for negative correlations (default: '#FF9999')
 
         Returns
         -------
@@ -526,9 +530,7 @@ class Visualizer:
         # Remove target column's correlation with itself (always 1)
         correlations = correlations.drop(target_column)  
 
-        # Assign colors based on correlation direction:
-        # Light red for negative correlations, blue for positive
-        colors = ['#FF9999' if c < 0 else '#2E75B6' for c in correlations]
+        colors = [negative_color if c < 0 else positive_color for c in correlations]
 
         # Initialize empty figure
         fig = go.Figure()

@@ -104,7 +104,9 @@ Analyze feature correlations with a target variable::
         target_column='profit',
         title='Profit Correlations',
         subtitle='How different metrics correlate with profit',
-        footer='Based on 2023 data'
+        footer='Based on 2023 data',
+        positive_color='teal',
+        negative_color='orange'
     )
 
 Features:
