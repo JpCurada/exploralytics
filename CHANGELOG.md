@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `top_n` for `plot_dumbbell()` and `plot_tornado()`: keep only the categories that changed the most, or the drivers with the biggest swing
+
 ### Fixed
 - `plot_tornado` no longer draws drivers more than once when the index of the data has repeated labels, such as after `pd.concat`
 

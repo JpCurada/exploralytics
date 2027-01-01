@@ -1492,7 +1492,8 @@ class Visualizer:
         subtitle: str = "Change per category, biggest increase at the top",
         footer: str = None,
         increase_color: str = "#2A9D8F",
-        decrease_color: str = "#E76F51"
+        decrease_color: str = "#E76F51",
+        top_n: int = None
     ) -> go.Figure:
         """
         Create a dumbbell chart that connects a start and an end value per category.
@@ -1517,6 +1518,9 @@ class Visualizer:
             Color of the line where the value grew (default: "#2A9D8F")
         decrease_color : str, optional
             Color of the line where the value fell (default: "#E76F51")
+        top_n : int, optional
+            Keep only the n categories whose value changed the most, up or down.
+            If None, every category is drawn
 
         Returns
         -------
@@ -1532,6 +1536,12 @@ class Visualizer:
         data = df[[x_col, start_col, end_col]].dropna()
         check_unique(data[x_col])
         data = data.assign(_change=data[end_col] - data[start_col]).sort_values('_change', ascending=False)
+        if top_n:
+            # Keep the biggest moves either way, then draw them by change again. The rows are
+            # picked by position, so that a repeated index label does not take a row twice
+            moves = data['_change'].abs().reset_index(drop=True)
+            kept = moves.sort_values(ascending=False, kind='stable').index[:top_n]
+            data = data.iloc[kept].sort_values('_change', ascending=False, kind='stable')
         names = data[x_col].map(category_label).astype(object)
 
         fig = go.Figure()
@@ -1600,7 +1610,8 @@ class Visualizer:
         baseline: float,
         title: str = "Which driver matters the most?",
         subtitle: str = "Outcome when each driver is low or high, one at a time",
-        footer: str = None
+        footer: str = None,
+        top_n: int = None
     ) -> go.Figure:
         """
         Create a tornado chart of how far each driver moves an outcome from its baseline.
@@ -1625,6 +1636,8 @@ class Visualizer:
             Subtitle shown below main title
         footer : str, optional
             Text to show at bottom of plot
+        top_n : int, optional
+            Keep only the n drivers with the biggest swing. If None, every driver is drawn
 
         Returns
         -------
@@ -1641,6 +1654,8 @@ class Visualizer:
         check_unique(data[x_col])
         swing = (data[high_col] - data[low_col]).abs()
         data = data.loc[swing.sort_values(ascending=False).index]
+        if top_n:
+            data = data.head(top_n)
         names = data[x_col].map(category_label).astype(object)
 
         low, high = data[low_col].to_numpy(dtype=float), data[high_col].to_numpy(dtype=float)
