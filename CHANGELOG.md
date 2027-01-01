@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Labels of `plot_word_spread()` no longer cover other points or the line, and more words have room for one
+- The documentation of `plot_histograms()`, `plot_correlation_map()` and `plot_correlation_with_target()` says which data raises an error
 
 ## [1.5.0] - 2027-01-01
 

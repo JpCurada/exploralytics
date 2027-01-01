@@ -302,6 +302,11 @@ class Visualizer:
         -------
         plotly.graph_objects.Figure
             Figure containing the histogram subplots
+
+        Raises
+        ------
+        ValueError
+            If there are no numerical columns, or a column in specific_cols is not in the data
         """
 
         if isinstance(specific_cols, str):
@@ -420,6 +425,11 @@ class Visualizer:
         -------
         plotly.graph_objects.Figure
             Figure containing the correlation heatmap
+
+        Raises
+        ------
+        ValueError
+            If there are fewer than 2 numerical columns
         """
         check_data(df)
         numerical = df.select_dtypes(include=np.number)
@@ -523,6 +533,11 @@ class Visualizer:
         -------
         plotly.graph_objects.Figure
             Interactive bar chart showing correlation coefficients
+
+        Raises
+        ------
+        ValueError
+            If target_column is not numerical, or there is no other numerical column
         """
         check_data(df, target_column)
 
