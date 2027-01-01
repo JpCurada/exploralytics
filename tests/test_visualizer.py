@@ -402,6 +402,11 @@ def test_wrap_html_splits_a_word_longer_than_the_line():
     assert wrapped.replace("<br>", "").replace(" ", "") == f"See{word}there"
 
 
+def test_wrap_html_does_not_cut_an_entity():
+    assert _wrap_html("x" * 9 + "&amp;" + "y" * 5, 10) == "x" * 9 + "&amp;<br>yyyyy"
+    assert _wrap_html("R&amp;D team", 8) == "R&amp;D team"
+
+
 def test_wrap_html_keeps_the_tags_of_a_split_word():
     url = "https://example.com/" + "b" * 30
     link = f'<a href="{url}">{url}</a>'

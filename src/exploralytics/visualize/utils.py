@@ -108,14 +108,21 @@ def _tag_name(tag: str) -> str:
     match = re.match(r"<\s*/?\s*([a-zA-Z][^\s/>]*)", tag)
     return match.group(1).lower() if match else ""
 
+# Codes such as &amp; show as one character
+HTML_ENTITY = r"&#?\w{1,31};"
+
+def _visible_length(text: str) -> int:
+    """Count the characters that HTML text shows."""
+    return len(re.sub(HTML_ENTITY, "x", re.sub(r"<[^>]*>", "", text)))
+
 def _split_long_word(word: str, length: int) -> list:
     """Cut a word into pieces of at most length visible characters, closing and
     reopening the tags that span a cut, so that every piece stays valid HTML."""
-    if len(re.sub(r"<[^>]*>", "", word)) <= length:
+    if _visible_length(word) <= length:
         return [word]
     pieces, piece, opened = [], [], []
     visible = 0
-    for token in re.findall(r"<[^>]*>|.", word):
+    for token in re.findall(rf"<[^>]*>|{HTML_ENTITY}|.", word):
         if token.startswith("<"):
             name = _tag_name(token)
             if token.startswith("</"):
@@ -145,7 +152,7 @@ def _wrap_html(text: str, length: int) -> str:
         line, line_length = [], 0
         for word in re.findall(r"(?:<[^>]*>|\S)+", paragraph):
             for index, piece in enumerate(_split_long_word(word, length)):
-                piece_length = len(re.sub(r"<[^>]*>", "", piece))
+                piece_length = _visible_length(piece)
                 # Pieces of one word stay together: no space is added between them
                 space = 1 if line and index == 0 else 0
                 if line and line_length + space + piece_length > length:
