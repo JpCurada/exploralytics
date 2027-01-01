@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- A footer word longer than the line, such as a web address, is split instead of running off the figure; the tags around it, such as a link, stay on every line
+
 ## [1.1.0] - 2027-01-01
 
 ### Added
