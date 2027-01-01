@@ -1,0 +1,22 @@
+name: Chart or feature request
+description: Suggest a new chart, or an option for an existing one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you want to see in your data?
+      description: The question the chart should answer, such as "how did each group change over time?"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A link or image of such a chart, or the method call you wish existed.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: Yes, with some guidance if needed

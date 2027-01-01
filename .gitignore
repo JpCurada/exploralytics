@@ -9,3 +9,5 @@ src/tests/
 disregard/
 __pycache__/
 *.egg-info/
+.venv/
+docs/build/

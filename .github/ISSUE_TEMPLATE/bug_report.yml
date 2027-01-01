@@ -1,0 +1,36 @@
+name: Bug report
+description: Something crashes or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the full error message, or a screenshot if the chart looks wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code to reproduce it
+      description: A small DataFrame with made-up values is best. Please do not share private data.
+      render: python
+      placeholder: |
+        import pandas as pd
+        from exploralytics import Visualizer
+
+        df = pd.DataFrame({'category': ['a', 'b'], 'value': [1, 2]})
+        Visualizer().plot_hbar(df, 'category', 'value')
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: "Output of: python -m pip list, only the lines for exploralytics, plotly and pandas. Add your Python version."
+    validations:
+      required: true
