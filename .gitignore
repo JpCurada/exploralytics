@@ -7,3 +7,5 @@ exploralytics/__pycache__/
 .pytest_cache/
 src/tests/
 disregard/
+__pycache__/
+*.egg-info/
