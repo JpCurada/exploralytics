@@ -165,6 +165,8 @@ def place_labels(x, y, labels, width: float = None, positions=("top center",), a
         options = {
             "top center": (center - size / 2, center + size / 2, middle + reach + 5, middle + reach + 21),
             "bottom center": (center - size / 2, center + size / 2, middle - reach - 21, middle - reach - 5),
+            "top left": (center - reach - 5 - size, center - reach - 5, middle + reach + 5, middle + reach + 21),
+            "bottom right": (center + reach + 5, center + reach + 5 + size, middle - reach - 21, middle - reach - 5),
             "middle right": (center + reach + 7, center + reach + 7 + size, middle - 8, middle + 8),
             "middle left": (center - reach - 7 - size, center - reach - 7, middle - 8, middle + 8),
         }

@@ -2457,34 +2457,21 @@ class Visualizer:
             ranges.append([low - pad, high + pad])
         (x_low, x_high), (y_low, y_high) = ranges
 
-        # Label the most repeated and the most used words, where there is room
-        candidates = [i for i in np.argsort(spread, kind='stable') if repeated[i]][:12]
-        candidates += [i for i in range(len(terms)) if i not in candidates][:25]
-        candidates = np.array(candidates)
-        kept = place_labels(
-            (np.log10(uses[candidates]) - x_low) / (x_high - x_low) * (self.width - 160),
-            (np.log10(rows[candidates]) - y_low) / (y_high - y_low) * (self.height - 250),
-            [terms[i] for i in candidates],
-        )
-        labeled = {i for i, position in zip(candidates, kept) if position}
-
         fig = go.Figure(
             go.Scatter(x=line_x, y=line_y, mode='lines', line=dict(color='lightgrey', width=2),
                        showlegend=False, hoverinfo='skip')
         )
-        for name, chosen, color in (
-            ("Spread over many rows", ~repeated, self.color),
-            ("Repeated in few rows", repeated, self._palette()[2]),
+        groups = np.flatnonzero(~repeated), np.flatnonzero(repeated)
+        for name, index, color in (
+            ("Spread over many rows", groups[0], self.color),
+            ("Repeated in few rows", groups[1], self._palette()[2]),
         ):
-            index = np.flatnonzero(chosen)
             fig.add_trace(
                 go.Scatter(
                     x=uses[index],
                     y=rows[index],
                     mode='markers+text',
                     marker=dict(color=color, size=8, opacity=0.7),
-                    text=[terms[i] if i in labeled else "" for i in index],
-                    textposition='top center',
                     cliponaxis=False,
                     name=name,
                     customdata=[(terms[i], uses[i] / rows[i]) for i in index],
@@ -2495,7 +2482,7 @@ class Visualizer:
                     ),
                 )
             )
-        return self._apply_layout(
+        self._apply_layout(
             fig,
             title or f"Which {words.unit}s are common, and which are only repeated?",
             subtitle or f"{words.unit.capitalize()}s below the line are in fewer rows than their uses suggest",
@@ -2504,6 +2491,29 @@ class Visualizer:
             xaxis=dict(title_text="Times used", type='log', range=[x_low, x_high], dtick='D2', tickformat=',d'),
             yaxis=dict(title_text="Rows that use it", type='log', range=[y_low, y_high], dtick='D2', tickformat=',d'),
         )
+
+        # Label the most repeated and the most used words, where they cover no point and not the line.
+        # This needs the size of the plot, which the layout decides
+        margin = {side: 80 if fig.layout.margin[side] is None else fig.layout.margin[side] for side in "lrtb"}
+        width, height = self.width - margin['l'] - margin['r'], self.height - margin['t'] - margin['b']
+        first = [i for i in np.argsort(spread, kind='stable') if repeated[i]][:12]
+        first += [i for i in range(len(terms)) if i not in first][:25]
+        order = first + [i for i in range(len(terms)) if i not in first]
+        along = np.geomspace(line_x[0], line_x[-1], max(width // 4, 2))
+        positions = place_labels(
+            (np.log10([*uses[order], *along]) - x_low) / (x_high - x_low) * width,
+            (np.log10([*rows[order], *np.interp(along, line_x, line_y)]) - y_low) / (y_high - y_low) * height,
+            [terms[i] for i in first],
+            width=width + margin['r'],
+            positions=("top center", "top left", "bottom right", "bottom center", "middle right", "middle left"),
+            avoid_points=True,
+            radius=[4] * len(order) + [0] * len(along),
+        )
+        placed = {i: position for i, position in zip(first, positions) if position}
+        for trace, index in zip(fig.data[1:], groups):
+            trace.text = [terms[i] if i in placed else "" for i in index]
+            trace.textposition = [placed.get(i, "top center") for i in index]
+        return fig
 
     def plot_word_cloud(
         self,

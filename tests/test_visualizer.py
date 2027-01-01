@@ -1112,3 +1112,32 @@ def test_map_numbers():
     assert [short_number(n) for n in numbers] == ["14.0M", "1.0M", "310K", "10.5K", "4,200", "12.3", "0", "-2.5M", "3.0B"]
     assert tick_values(-24, 24) == [-20, -10, 0, 10, 20]
     assert tick_values(0, 14e6, root=True) == [200000, 2e6, 5e6, 1e7]
+
+
+def test_word_spread_labels_keep_clear_of_the_line_and_points():
+    # Words on the line, and three that one or two rows repeat. Two of those are close together
+    rows = [" ".join(f"word{i:02d}" for i in range(30) if row % (i + 2) == 0) for row in range(300)]
+    rows[0] += " scam" * 40 + " legit" * 44
+    rows[1] += " scam legit"
+    fig = Visualizer(width=760, height=480).plot_word_spread(pd.DataFrame({"t": rows}), "t", min_uses=5)
+    line, spread, repeated = fig.data
+    assert {"scam", "legit"} <= set(repeated.text)
+
+    def to_pixels(axis, values, size):
+        low, high = axis.range
+        return (np.log10(np.array(values, dtype=float)) - low) / (high - low) * size
+
+    margin = fig.layout.margin
+    width, height = 760 - 160, 480 - margin.t - 80
+    points = [(to_pixels(fig.layout.xaxis, t.x, width), to_pixels(fig.layout.yaxis, t.y, height)) for t in fig.data]
+    line_y = np.interp(np.arange(width), *points[0])
+    labels = 0
+    for (x, y), trace in zip(points[1:], (spread, repeated)):
+        for left, bottom, text, position in zip(x, y, trace.text, trace.textposition):
+            if position != "top center" or not text:
+                continue
+            labels += 1
+            half = len(text) * 7.5 / 2
+            under = line_y[max(int(left - half), 0):int(left + half)]
+            assert not ((under > bottom + 10) & (under < bottom + 20)).any()
+    assert labels
