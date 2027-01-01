@@ -1,5 +1,6 @@
 import re
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
@@ -215,3 +216,82 @@ def add_footer(
     )
     
     return fig
+
+def ordered_categories(values: pd.Series, order: list = None) -> list:
+    """
+    List the categories to show: the given order, else the category order, else sorted.
+
+    Parameters
+    ----------
+    values : pandas.Series
+        Column with the categories
+    order : list, optional
+        Categories to show, in order
+
+    Returns
+    -------
+    list
+        Categories in display order, without missing values
+    """
+    if order is not None:
+        return list(order)
+    present = values.dropna().unique()
+    if isinstance(values.dtype, pd.CategoricalDtype):
+        return [category for category in values.cat.categories if category in present]
+    try:
+        return sorted(present)
+    except TypeError:  # Mixed types, such as numbers and text
+        return sorted(present, key=str)
+
+def category_label(category) -> str:
+    """Convert a category to text, without an empty time or decimal part."""
+    if isinstance(category, np.datetime64):
+        category = pd.Timestamp(category)
+    if isinstance(category, pd.Timestamp) and category == category.normalize():
+        return category.strftime("%Y-%m-%d")
+    if isinstance(category, (float, np.floating)) and float(category).is_integer():
+        return str(int(category))
+    return str(category)
+
+def format_values(values, signed: bool = False, scale: float = None) -> list[str]:
+    """
+    Format numbers for labels, with as many decimals as their size calls for.
+
+    Parameters
+    ----------
+    values : list of float
+        Numbers that are shown together, so they get the same number of decimals
+    signed : bool, optional
+        Whether to put a plus sign on positive numbers (default: False)
+    scale : float, optional
+        Size of the differences that must stay visible. If None, uses the largest number
+
+    Returns
+    -------
+    list of str
+        One label per number
+    """
+    values = np.asarray(values, dtype=float)
+    if scale is None:
+        scale = np.abs(values).max() if len(values) else 0
+    if scale >= 100:
+        decimals = 0
+    elif scale >= 1 or not scale > 0:
+        decimals = 2
+    else:
+        decimals = 2 - int(np.floor(np.log10(scale)))
+    # Adding zero turns -0.0 into 0.0
+    return [f"{round(value, decimals) + 0.0:{'+' if signed else ''},.{decimals}f}" for value in values]
+
+def check_unique(categories: pd.Series) -> None:
+    """Raise ValueError if a category appears more than once."""
+    repeated = categories[categories.duplicated()].unique()
+    if len(repeated):
+        raise ValueError(f"'{categories.name}' must have one row per category, repeated: {list(repeated)}")
+
+def check_part_to_whole(totals, parts=None) -> None:
+    """Raise ValueError unless the totals can be drawn as shares of a whole."""
+    if (np.asarray(totals if parts is None else parts) < 0).any():
+        raise ValueError("Negative totals cannot be shown as part of a whole")
+    if not np.sum(np.asarray(totals)) > 0:
+        raise ValueError("There is nothing to show, the total is zero")

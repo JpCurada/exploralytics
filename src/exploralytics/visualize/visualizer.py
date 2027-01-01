@@ -1,14 +1,30 @@
+import re
+import textwrap
+
 import plotly.graph_objects as go
 import pandas as pd
 import numpy as np
 import plotly.express as px
 from plotly.subplots import make_subplots
 
+from ._geometry import hexbin, squarify, whole_percentages
 from .utils import (
     identify_num_rows,
     highlight_bars_colors,
-    add_footer
+    add_footer,
+    category_label,
+    check_part_to_whole,
+    check_unique,
+    format_values,
+    ordered_categories
 )
+
+# Colors for categories after the first, which uses the instance color. The order
+# keeps neighbors distinguishable with color vision deficiency, so do not shuffle it.
+CATEGORY_COLORS = ["#257DE0", "#F47230", "#00B894", "#6A4CE2", "#F2A600", "#EE7FAC"]
+NEUTRAL_COLOR = "#9E9E9E"
+EMPTY_COLOR = "#E0E0E0"
+
 
 class Visualizer:
     """
@@ -658,3 +674,1160 @@ class Visualizer:
           add_footer(fig, footer, font_family=self.font_family)
 
         return fig
+
+    def _palette(self) -> list[str]:
+        """List the instance color and the category colors, without one that looks like it."""
+        others = CATEGORY_COLORS
+        if re.fullmatch(r"#[0-9A-Fa-f]{6}", self.color):
+            own = px.colors.hex_to_rgb(self.color)
+            distance = {color: np.linalg.norm(np.subtract(own, px.colors.hex_to_rgb(color))) for color in others}
+            nearest = min(distance, key=distance.get)
+            if distance[nearest] < 70:
+                others = [color for color in others if color != nearest]
+        return [self.color, *others]
+
+    def _fold_categories(self, categories: list) -> dict:
+        """
+        Map each category to its label, and those without a color of their own to "Other".
+
+        Expects the most important categories first. A single one left over keeps its
+        label, as grey then still identifies it.
+        """
+        labels = {category: category_label(category) for category in categories}
+        limit = len(self._palette())
+        folded = list(categories)[limit:]
+        if len(folded) > 1:
+            labels.update({category: f"Other ({len(folded)} categories)" for category in folded})
+        return labels
+
+    def _category_colors(self, categories: list) -> dict:
+        """
+        Assign a color to each category: the instance color first, then a fixed palette.
+
+        Categories beyond the palette are grey, since more hues cannot be told apart.
+        """
+        palette = self._palette()
+        return {
+            category: palette[i] if i < len(palette) else NEUTRAL_COLOR
+            for i, category in enumerate(categories)
+        }
+
+    def _apply_layout(
+        self, fig: go.Figure, title: str, subtitle: str, footer: str, legend_gap: int = 5, **settings
+    ) -> go.Figure:
+        """
+        Apply the base layout, plot-specific settings and optional footer.
+
+        With showlegend=True, puts the legend between the title and the plot, legend_gap
+        pixels above the plot, and makes room for the rows it needs.
+        """
+        layout_config = self._get_base_layout_config(title, subtitle)
+        layout_config.update(margin_t=100)
+        layout_config.update(settings)
+        height = layout_config['height']
+        layout_config.update(title_y=1 - 35 / height, title_yanchor='top')
+
+        if layout_config['showlegend']:
+            names = [trace.name for trace in fig.data if trace.name and trace.showlegend is not False]
+            entry_width = max(map(len, names), default=0) * 7.5 + 50
+            per_row = max(int((self.width - 160) / entry_width), 1)
+            margin_top = 85 + int(np.ceil(len(names) / per_row)) * 20 + legend_gap
+            layout_config.update(
+                margin_t=margin_top,
+                legend=dict(
+                    orientation='h',
+                    x=0.5,
+                    xanchor='center',
+                    y=1 + legend_gap / max(height - margin_top - 110, 50),
+                    yanchor='bottom',
+                ),
+            )
+        fig.update_layout(**layout_config)
+        if footer is not None:
+            add_footer(fig, footer, font_family=self.font_family)
+        return fig
+
+    def plot_split_violin(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        y_col: str,
+        split_col: str,
+        title: str = "How do the two groups compare?",
+        subtitle: str = "Distribution of each category, split by group",
+        footer: str = None,
+        order: list = None
+    ) -> go.Figure:
+        """
+        Create split violins that compare the distributions of two groups back to back.
+
+        The number of rows behind each half is shown under its category, unless there are
+        too many categories for the width of the figure. Curves are
+        smoothed estimates, so treat those with few rows with care.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per observation
+        x_col : str
+            Column name for categories on x-axis
+        y_col : str
+            Column name for the numerical values
+        split_col : str
+            Column name with exactly two groups
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        order : list, optional
+            Categories to show, in order. If None, shows all, sorted
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive split violin figure
+
+        Raises
+        ------
+        ValueError
+            If split_col does not have exactly two groups, or is also x_col
+        """
+        if split_col == x_col:
+            raise ValueError("split_col and x_col must be different columns")
+        data = df[[x_col, y_col, split_col]].dropna()
+        groups = ordered_categories(data[split_col])
+        if len(groups) != 2:
+            raise ValueError(f"'{split_col}' must have exactly 2 groups, found {len(groups)}")
+        categories = ordered_categories(data[x_col], order)
+
+        fig = go.Figure()
+        for group, side, color in zip(groups, ("negative", "positive"), (NEUTRAL_COLOR, self.color)):
+            in_legend = False
+            for category in categories:
+                values = data.loc[(data[split_col] == group) & (data[x_col] == category), y_col]
+                if values.empty:
+                    continue
+                fig.add_trace(
+                    go.Violin(
+                        x=[category_label(category)] * len(values),
+                        y=values,
+                        name=category_label(group),
+                        legendgroup=str(group),
+                        showlegend=not in_legend,
+                        side=side,
+                        width=0.8,
+                        spanmode='hard',             # No tails past the real data
+                        scalegroup=str(category),    # Both halves share a width scale
+                        meanline_visible=True,
+                        points=False,
+                        line_color=color,
+                        hoveron='violins',
+                    )
+                )
+                in_legend = True
+
+        # Show the sample size of each half under its category, if there is room
+        has_room = (self.width - 160) / max(len(categories), 1) >= 45
+        counts = data.groupby([x_col, split_col], observed=True).size()
+        labels = [
+            category_label(category) + ("<br><sup>" + " | ".join(
+                f"{category_label(group)}: n={counts.get((category, group), 0):,}" for group in groups
+            ) + "</sup>" if has_room else "")
+            for category in categories
+        ]
+
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            showlegend=True,
+            violinmode='overlay',
+            xaxis_type='category',
+            xaxis_range=[-0.5, len(categories) - 0.5],  # Keep the outer halves visible
+            xaxis_categoryorder='array',
+            xaxis_categoryarray=[category_label(c) for c in categories],
+            xaxis_tickvals=[category_label(c) for c in categories],
+            xaxis_ticktext=labels,
+            yaxis_title=y_col,
+        )
+
+    def plot_waffle(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        y_col: str = None,
+        title: str = "What share does each category have?",
+        subtitle: str = "One square is 1% of the total",
+        footer: str = None,
+        num_cols: int = None
+    ) -> go.Figure:
+        """
+        Create a waffle chart with one grid of 100 squares per category.
+
+        Percentages are rounded so that they always sum to 100. Works best with five
+        categories or fewer.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot
+        x_col : str
+            Column name for categories
+        y_col : str, optional
+            Column name for values to sum per category. If None, counts rows
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        num_cols : int, optional
+            Number of waffles per row. If None, uses up to 5
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive waffle figure
+
+        Raises
+        ------
+        ValueError
+            If a category total is negative or all are zero
+        """
+        if y_col is not None:
+            df = df.dropna(subset=[y_col])
+        groups = df.groupby(x_col, observed=True)
+        totals = (groups.size() if y_col is None else groups[y_col].sum()).sort_values(ascending=False)
+        check_part_to_whole(totals)
+        percentages = whole_percentages(totals)
+
+        num_cols = num_cols or min(len(totals), 5)
+        num_rows = identify_num_rows(totals.index, num_cols)
+
+        # Wrap the names to the width of a waffle, and make room for the extra lines
+        waffle_width = (self.width - 160) / num_cols
+        names = [category_label(name) for name in totals.index]
+        shares = ["<1%" if pct == 0 and total > 0 else f"{pct}%" for pct, total in zip(percentages, totals)]
+        labels = [
+            "<br>".join(textwrap.wrap(f"{name} ({share})", max(int(waffle_width * 0.9 / 8.5), 8)))
+            for name, share in zip(names, shares)
+        ]
+        label_height = (max(label.count("<br>") for label in labels) + 1) * 19
+        margin_top = 90 + label_height
+
+        # Shrink the figure if square waffles would leave it half empty, and grow it if
+        # several rows of them would become tiny
+        fixed_height = label_height * (num_rows - 1) + margin_top + 110
+        smallest = num_rows * min(waffle_width, 100) + fixed_height
+        height = int(min(waffle_width * num_rows + fixed_height, max(self.height, smallest)))
+        fig = make_subplots(
+            rows=num_rows,
+            cols=num_cols,
+            subplot_titles=labels,
+            horizontal_spacing=0.2 / num_cols,
+            vertical_spacing=min((label_height + 15) / (height - margin_top - 110), 0.5 / max(num_rows - 1, 1)),
+        )
+
+        for index, (name, pct) in enumerate(zip(names, percentages)):
+            row, col = index // num_cols + 1, index % num_cols + 1
+            fig.add_trace(
+                go.Heatmap(
+                    z=(np.arange(100) < pct).astype(int).reshape(10, 10),  # Fills from the bottom up
+                    zmin=0,
+                    zmax=1,
+                    colorscale=[[0, EMPTY_COLOR], [1, self.color]],
+                    showscale=False,
+                    xgap=min(max(waffle_width / 60, 1), 3),
+                    ygap=min(max(waffle_width / 60, 1), 3),
+                    name=name,
+                    hovertemplate=(
+                        f"<b>{x_col}</b>: {name}<br>" +
+                        f"{y_col or 'Count'}: {totals.iloc[index]:,.2f}<br>" +
+                        f"Share: {shares[index]}<extra></extra>"
+                    ),
+                ),
+                row=row,
+                col=col,
+            )
+
+        fig.update_annotations(font_size=14)
+        self._apply_layout(fig, title, subtitle, footer, height=height, margin_t=margin_top)
+        fig.update_xaxes(visible=False, constrain='domain')
+        fig.update_yaxes(visible=False, constrain='domain', constraintoward='top')
+        # Keep the squares square in every subplot
+        for trace in fig.data:
+            axis = 'yaxis' + trace.yaxis[1:]
+            fig.layout[axis].scaleanchor = trace.xaxis
+        return fig
+
+    def plot_heatmap_with_totals(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        y_col: str,
+        value_col: str = None,
+        title: str = "Where are the values concentrated?",
+        subtitle: str = "Heatmap with row and column totals",
+        footer: str = None,
+        x_order: list = None,
+        y_order: list = None,
+        colorscale: str = "Viridis"
+    ) -> go.Figure:
+        """
+        Create a heatmap with bars on the top and right for the column and row totals.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot
+        x_col : str
+            Column name for categories on x-axis
+        y_col : str
+            Column name for categories on y-axis
+        value_col : str, optional
+            Column name for values to sum per cell. If None, counts rows
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        x_order, y_order : list, optional
+            Categories to show, in order, such as the days of the week. If None,
+            shows all, sorted
+        colorscale : str or list, optional
+            Colorscale of the cells. A sequential one suits totals, so this does not
+            default to the diverging colorscale of the Visualizer
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive heatmap figure. Totals cover only the categories shown
+        """
+        groups = df.groupby([y_col, x_col], observed=True)
+        cells = (groups.size() if value_col is None else groups[value_col].sum()).unstack(fill_value=0)
+        cells = cells.reindex(
+            index=ordered_categories(df[y_col], y_order),
+            columns=ordered_categories(df[x_col], x_order),
+            fill_value=0,
+        )
+        x_labels = [category_label(c) for c in cells.columns]
+        y_labels = [category_label(c) for c in cells.index]
+        measure = value_col or "Count"
+
+        fig = make_subplots(
+            rows=2,
+            cols=2,
+            specs=[[{}, None], [{}, {}]],
+            shared_xaxes=True,
+            shared_yaxes=True,
+            column_widths=[0.85, 0.15],
+            row_heights=[0.2, 0.8],
+            horizontal_spacing=0.01,
+            vertical_spacing=0.02,
+        )
+        fig.add_trace(
+            go.Heatmap(
+                z=cells.to_numpy(),
+                x=x_labels,
+                y=y_labels,
+                colorscale=colorscale,
+                xgap=1,
+                ygap=1,
+                colorbar=dict(title=measure, len=0.8, y=0, yanchor='bottom'),
+                hovertemplate=(
+                    f"<b>{y_col}</b>: " + "%{y}<br>" +
+                    f"<b>{x_col}</b>: " + "%{x}<br>" +
+                    f"{measure}: " + "%{z:,}<extra></extra>"
+                ),
+            ),
+            row=2,
+            col=1,
+        )
+        fig.add_trace(
+            go.Bar(
+                x=x_labels,
+                y=cells.sum(axis=0).to_numpy(),
+                marker_color=NEUTRAL_COLOR,
+                hovertemplate=f"<b>{x_col}</b>: " + "%{x}<br>" + f"{measure}: " + "%{y:,}<extra></extra>",
+            ),
+            row=1,
+            col=1,
+        )
+        fig.add_trace(
+            go.Bar(
+                x=cells.sum(axis=1).to_numpy(),
+                y=y_labels,
+                orientation='h',
+                marker_color=NEUTRAL_COLOR,
+                hovertemplate=f"<b>{y_col}</b>: " + "%{y}<br>" + f"{measure}: " + "%{x:,}<extra></extra>",
+            ),
+            row=2,
+            col=2,
+        )
+
+        self._apply_layout(fig, title, subtitle, footer, bargap=0.1)
+        fig.update_xaxes(ticks="", showline=False, zeroline=False, tickfont_family=self.font_family)
+        fig.update_yaxes(ticks="", showline=False, zeroline=False, tickfont_family=self.font_family)
+        fig.update_xaxes(type='category', col=1)
+        fig.update_xaxes(title_text=x_col, title_font_family=self.font_family, row=2, col=1)
+        fig.update_yaxes(type='category', autorange='reversed', row=2)
+        fig.update_yaxes(title_text=y_col, title_font_family=self.font_family, row=2, col=1)
+        # Keep these ticks away from the category labels below the heatmap
+        fig.update_xaxes(nticks=3, side='top', row=2, col=2)
+        fig.update_yaxes(nticks=3, row=1, col=1)
+        return fig
+
+    def plot_stream(
+        self,
+        df: pd.DataFrame,
+        date_col: str,
+        category_col: str,
+        value_col: str,
+        title: str = "How do the categories change over time?",
+        subtitle: str = "Layer thickness is the value of each category",
+        footer: str = None,
+        freq: str = "MS"
+    ) -> go.Figure:
+        """
+        Create a stream plot of category totals over time.
+
+        Layers are stacked around a center line, which shows the overall flow but not
+        exact values. Hover to read those. With more categories than colors, the smallest
+        ones are added up as "Other".
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot
+        date_col : str
+            Column name for dates
+        category_col : str
+            Column name for categories, one layer each
+        value_col : str
+            Column name for values to sum per period and category
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        freq : str, optional
+            Pandas frequency of the periods (default: "MS", monthly)
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive stream figure
+
+        Raises
+        ------
+        ValueError
+            If a period total of a category is negative, or there is only one period
+        """
+        dates = pd.to_datetime(df[date_col])
+        table = (
+            df.assign(**{date_col: dates})
+            .groupby([pd.Grouper(key=date_col, freq=freq), category_col], observed=True)[value_col]
+            .sum()
+            .unstack(fill_value=0)
+            .asfreq(freq, fill_value=0)
+        )
+        check_part_to_whole(table.sum(), table)
+        if len(table) < 2:
+            raise ValueError(f"A stream needs at least 2 periods, found {len(table)} with freq='{freq}'")
+        table = table[table.sum().sort_values(ascending=False).index]
+        labels = self._fold_categories(table.columns)
+        table = table.T.groupby([labels[c] for c in table.columns], sort=False).sum().T
+        colors = self._category_colors(table.columns)
+
+        # Stack upwards from a baseline that centers the total on zero
+        baseline = -table.sum(axis=1) / 2
+        tops = table.cumsum(axis=1).add(baseline, axis=0)
+
+        # Curves would bulge where a category stays at zero, so use straight lines then
+        stays_at_zero = ((table == 0) & (table.shift() == 0)).any(axis=None)
+        shape = dict(shape='linear') if stays_at_zero else dict(shape='spline', smoothing=0.8)
+        line = dict(color='white', width=1, **shape)
+        pixels = table.max() / table.sum(axis=1).max() * (self.height - 250)
+
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=table.index, y=baseline, mode='lines', line=line,
+                                 showlegend=False, hoverinfo='skip'))
+        for category in table.columns:
+            fig.add_trace(
+                go.Scatter(
+                    x=table.index,
+                    y=tops[category],
+                    mode='lines',
+                    # A white outline would hide a very thin layer
+                    line=line if pixels[category] > 4 else {**line, 'color': colors[category], 'width': 2},
+                    fill='tonexty',
+                    fillcolor=colors[category],
+                    name=category,
+                    customdata=table[category],
+                    hovertemplate=f"{category}: " + "%{customdata:,.2f}<extra></extra>",
+                )
+            )
+
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            showlegend=True,
+            hovermode='x unified',
+            yaxis_visible=False,
+        )
+
+    def plot_treemap_bar(
+        self,
+        df: pd.DataFrame,
+        bar_col: str,
+        category_col: str,
+        tile_col: str,
+        value_col: str,
+        title: str = "How do the totals break down?",
+        subtitle: str = "Bar length is the total, tiles show what it is made of",
+        footer: str = None,
+        order: list = None
+    ) -> go.Figure:
+        """
+        Create horizontal bars made of stacked categories, each filled with treemap tiles.
+
+        Shows the total per bar, the share of each category and the mix inside it. With
+        more categories than colors, the smallest ones share a segment called "Other".
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot
+        bar_col : str
+            Column name for the bars, such as a year
+        category_col : str
+            Column name for the stacked categories
+        tile_col : str
+            Column name for the tiles inside each category
+        value_col : str
+            Column name for values to sum per tile
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        order : list, optional
+            Bars to show, in order from the top. If None, shows all, sorted
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive treemap bar figure
+
+        Raises
+        ------
+        ValueError
+            If a tile total is negative
+        """
+        bars = ordered_categories(df[bar_col], order)
+        data = df[df[bar_col].isin(bars)]
+        tiles = data.groupby([bar_col, category_col, tile_col], observed=True)[value_col].sum()
+        check_part_to_whole(tiles)
+        tiles = tiles[tiles > 0].sort_values(ascending=False).reset_index()
+        totals = tiles.groupby(bar_col, observed=True)[value_col].sum().reindex(bars, fill_value=0)
+        categories = tiles.groupby(category_col, observed=True)[value_col].sum().sort_values(ascending=False).index
+        labels = self._fold_categories(categories)
+        segments = list(dict.fromkeys(labels.values()))
+        colors = self._category_colors(segments)
+        tiles['_segment'] = [labels[category] for category in tiles[category_col]]
+
+        # Lay tiles out in approximate pixels, so that they look square on screen
+        x_scale = (self.width - 160) / totals.max()
+        y_scale = (self.height - 180) / len(bars)
+        bar_height = 0.8
+
+        rows = []
+        for position, bar in enumerate(bars):
+            start = 0
+            for label in segments:
+                segment = tiles[(tiles[bar_col] == bar) & (tiles['_segment'] == label)]
+                if segment.empty:
+                    continue
+                size = segment[value_col].sum()
+                layout = squarify(segment[value_col].tolist(), 0, 0, size * x_scale, bar_height * y_scale)
+                for (x, y, width, height), name, category, value in zip(
+                    layout, segment[tile_col], segment[category_col], segment[value_col]
+                ):
+                    rows.append({
+                        'segment': label,
+                        'category': category_label(category),
+                        'name': category_label(name),
+                        'value': value,
+                        'bar': category_label(bar),
+                        'share': value / totals[bar],
+                        'left': start + x / x_scale,
+                        'width': width / x_scale,
+                        'middle': position - bar_height / 2 + (y + height / 2) / y_scale,
+                        'height': height / y_scale,
+                    })
+                start += size
+        layout = pd.DataFrame(rows)
+
+        fig = go.Figure()
+        for label in segments:
+            part = layout[layout['segment'] == label]
+            fig.add_trace(
+                go.Bar(
+                    base=part['left'],
+                    x=part['width'],
+                    y=part['middle'],
+                    width=part['height'],
+                    orientation='h',
+                    marker=dict(color=colors[label], line=dict(color='white', width=1.5)),
+                    name=label,
+                    text=part['name'],
+                    textposition='inside',
+                    insidetextanchor='middle',
+                    textangle=0,
+                    customdata=part[['bar', 'name', 'value', 'share', 'category']],
+                    hovertemplate=(
+                        f"<b>{bar_col}</b>: " + "%{customdata[0]}<br>" +
+                        f"{category_col}: " + "%{customdata[4]}<br>" +
+                        f"{tile_col}: " + "%{customdata[1]}<br>" +
+                        f"{value_col}: " + "%{customdata[2]:,.2f}<br>" +
+                        "Share of bar: %{customdata[3]:.1%}<extra></extra>"
+                    ),
+                )
+            )
+
+        # Label each bar with its total, and leave room for the longest label
+        total_labels = format_values(totals)
+        label_width = max(map(len, total_labels)) * 8 + 10
+        x_end = totals.max() * (1 + label_width / max(self.width - 160 - label_width, 100))
+        fig.add_trace(
+            go.Scatter(
+                x=totals.to_numpy(),
+                y=list(range(len(bars))),
+                mode='text',
+                text=[f" {label}" for label in total_labels],
+                textposition='middle right',
+                cliponaxis=False,
+                showlegend=False,
+                hoverinfo='skip',
+            )
+        )
+
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            showlegend=True,
+            barmode='overlay',
+            uniformtext=dict(minsize=9, mode='hide'),  # Hide names that do not fit
+            xaxis_title=value_col,
+            xaxis_range=[0, x_end],
+            yaxis_title=bar_col,
+            yaxis_tickvals=list(range(len(bars))),
+            yaxis_ticktext=[category_label(bar) for bar in bars],
+            yaxis_range=[len(bars) - 0.5, -0.5],
+        )
+
+    def plot_dumbbell(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        start_col: str,
+        end_col: str,
+        title: str = "What changed the most?",
+        subtitle: str = "Change per category, biggest increase at the top",
+        footer: str = None,
+        increase_color: str = "#2A9D8F",
+        decrease_color: str = "#E76F51"
+    ) -> go.Figure:
+        """
+        Create a dumbbell chart that connects a start and an end value per category.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per category
+        x_col : str
+            Column name for categories, shown on y-axis of plot
+        start_col : str
+            Column name for the start values, also used in the legend
+        end_col : str
+            Column name for the end values, also used in the legend
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        increase_color : str, optional
+            Color of the line where the value grew (default: "#2A9D8F")
+        decrease_color : str, optional
+            Color of the line where the value fell (default: "#E76F51")
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive dumbbell figure
+
+        Raises
+        ------
+        ValueError
+            If a category appears more than once
+        """
+        data = df[[x_col, start_col, end_col]].dropna()
+        check_unique(data[x_col])
+        data = data.assign(_change=data[end_col] - data[start_col]).sort_values('_change', ascending=False)
+        names = data[x_col].map(category_label).astype(object)
+
+        fig = go.Figure()
+
+        # Connect the dots, colored by direction. None breaks the line between rows
+        for color, rows in ((increase_color, data['_change'] >= 0), (decrease_color, data['_change'] < 0)):
+            part = data[rows]
+            fig.add_trace(
+                go.Scatter(
+                    x=[v for s, e in zip(part[start_col], part[end_col]) for v in (s, e, None)],
+                    y=[v for name in names[rows] for v in (name, name, None)],
+                    mode='lines',
+                    line=dict(color=color, width=5),
+                    showlegend=False,
+                    hoverinfo='skip',
+                )
+            )
+
+        markers = (
+            (start_col, dict(size=13, color='white', line=dict(color='#7A8FA6', width=3))),
+            (end_col, dict(size=14, color=self.color)),
+        )
+        for column, marker in markers:
+            fig.add_trace(
+                go.Scatter(
+                    x=data[column],
+                    y=names,
+                    mode='markers',
+                    marker=marker,
+                    name=str(column),
+                    hovertemplate=f"<b>{x_col}</b>: " + "%{y}<br>" + f"{column}: " + "%{x:,.2f}<extra></extra>",
+                )
+            )
+
+        # Show the change to the right of each row
+        fig.add_trace(
+            go.Scatter(
+                x=data[[start_col, end_col]].max(axis=1),
+                y=names,
+                mode='text',
+                text=[f"    {label}" for label in format_values(data['_change'], signed=True)],
+                textposition='middle right',
+                cliponaxis=False,
+                showlegend=False,
+                hoverinfo='skip',
+            )
+        )
+
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            height=max(self.height, len(data) * 28 + 200),
+            showlegend=True,
+            xaxis_showgrid=True,
+            yaxis_type='category',
+            yaxis_categoryorder='array',
+            yaxis_categoryarray=names.tolist(),
+            yaxis_autorange='reversed',
+        )
+
+    def plot_tornado(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        low_col: str,
+        high_col: str,
+        baseline: float,
+        title: str = "Which driver matters the most?",
+        subtitle: str = "Outcome when each driver is low or high, one at a time",
+        footer: str = None
+    ) -> go.Figure:
+        """
+        Create a tornado chart of how far each driver moves an outcome from its baseline.
+
+        Drivers are sorted by swing, the distance between their two outcomes.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per driver
+        x_col : str
+            Column name for drivers, shown on y-axis of plot
+        low_col : str
+            Column name for the outcome when the driver is low
+        high_col : str
+            Column name for the outcome when the driver is high
+        baseline : float
+            Outcome when no driver changes
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive tornado figure
+
+        Raises
+        ------
+        ValueError
+            If a driver appears more than once
+        """
+        data = df[[x_col, low_col, high_col]].dropna()
+        check_unique(data[x_col])
+        swing = (data[high_col] - data[low_col]).abs()
+        data = data.loc[swing.sort_values(ascending=False).index]
+        names = data[x_col].map(category_label).astype(object)
+
+        low, high = data[low_col].to_numpy(dtype=float), data[high_col].to_numpy(dtype=float)
+
+        # Low and high can be on the same side of the baseline. Draw the longer bar
+        # behind the shorter one, so that both stay visible
+        low_is_longer = np.abs(low - baseline) >= np.abs(high - baseline)
+        values = np.append(np.concatenate([low, high]), baseline)
+        scale = np.abs(values - baseline).max()
+
+        fig = go.Figure()
+        for is_low in (low_is_longer, ~low_is_longer):
+            outcome = np.where(is_low, low, high)
+            fig.add_trace(
+                go.Bar(
+                    base=baseline,
+                    x=outcome - baseline,
+                    y=names,
+                    orientation='h',
+                    marker_color=[NEUTRAL_COLOR if flag else self.color for flag in is_low],
+                    showlegend=False,
+                    text=format_values(outcome, scale=scale),
+                    textposition='outside',
+                    cliponaxis=False,
+                    customdata=[
+                        (low_col if flag else high_col, label)
+                        for flag, label in zip(is_low, format_values(outcome, scale=scale))
+                    ],
+                    hovertemplate=(
+                        f"<b>{x_col}</b>: " + "%{y}<br>" +
+                        "%{customdata[0]}: %{customdata[1]}<extra></extra>"
+                    ),
+                )
+            )
+        # Each trace mixes both colors, so the legend needs its own entries
+        for column, color in ((low_col, NEUTRAL_COLOR), (high_col, self.color)):
+            fig.add_trace(go.Bar(x=[None], y=[None], orientation='h', marker_color=color, name=str(column)))
+
+        # Leave room for the labels at both ends
+        label_width = max(len(label) for label in format_values(values, scale=scale)) * 7 + 10
+        pad = np.ptp(values) * label_width / max(self.width - 200 - 2 * label_width, 100) or 1
+        fig.add_vline(
+            x=baseline,
+            line_color="grey",
+            line_width=1,
+            annotation_text=f"Baseline: {format_values([baseline], scale=scale)[0]}",
+            annotation_position="top",
+        )
+
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            height=max(self.height, len(data) * 28 + 200),
+            showlegend=True,
+            legend_gap=25,  # Room for the baseline label
+            barmode='overlay',
+            xaxis_range=[values.min() - pad, values.max() + pad],
+            yaxis_type='category',
+            yaxis_categoryorder='array',
+            yaxis_categoryarray=names.tolist(),
+            yaxis_autorange='reversed',
+        )
+
+    def plot_sunburst(
+        self,
+        df: pd.DataFrame,
+        path_cols: list[str],
+        value_col: str = None,
+        title: str = "What is each level made of?",
+        subtitle: str = "Share of parent, from the center outwards",
+        footer: str = None
+    ) -> go.Figure:
+        """
+        Create a sunburst that shows a hierarchy as rings. Click a wedge to zoom in.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot
+        path_cols : list of str
+            Column names of the hierarchy, from the center outwards
+        value_col : str, optional
+            Column name for values to sum per wedge. If None, counts rows
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive sunburst figure
+
+        Raises
+        ------
+        ValueError
+            If a wedge total is negative
+        """
+        path_cols = [path_cols] if isinstance(path_cols, str) else list(path_cols)
+        groups = df.groupby(path_cols, observed=True)
+        measure = value_col or 'Count'
+        wedges = groups.size() if value_col is None else groups[value_col].sum()
+        check_part_to_whole(wedges)
+        wedges = wedges[wedges > 0].rename('_value').reset_index()
+        # Text labels make Plotly treat numbers such as years as categories
+        for column in path_cols:
+            wedges[column] = wedges[column].map(category_label).astype(object)
+
+        top = path_cols[0]
+        totals = wedges.groupby(top)['_value'].sum().sort_values(ascending=False)
+        fig = px.sunburst(
+            wedges,
+            path=path_cols,
+            values='_value',
+            color=top,
+            color_discrete_map=self._category_colors(totals.index),
+        )
+        fig.update_traces(
+            labels=["<br>".join(textwrap.wrap(label, 16)) for label in fig.data[0].labels],
+            textinfo='label+percent parent',
+            marker_line=dict(color='white', width=1.5),
+            hovertemplate=(
+                "<b>%{label}</b><br>" +
+                f"{measure}: " + "%{value:,.2f}<br>" +
+                "Share of parent: %{percentParent:.1%}<extra></extra>"
+            ),
+        )
+        return self._apply_layout(fig, title, subtitle, footer, uniformtext=dict(minsize=9, mode='hide'))
+
+    def plot_raincloud(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        y_col: str,
+        title: str = "How are the values distributed?",
+        subtitle: str = "Shape, box plot and every data point",
+        footer: str = None,
+        order: list = None
+    ) -> go.Figure:
+        """
+        Create horizontal rainclouds: a density curve, a box plot and the raw points.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per observation
+        x_col : str
+            Column name for categories, shown on y-axis of plot
+        y_col : str
+            Column name for the numerical values, shown on x-axis of plot
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        order : list, optional
+            Categories to show, in order from the top. If None, shows all, sorted
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive raincloud figure
+        """
+        data = df[[x_col, y_col]].dropna()
+        categories = ordered_categories(data[x_col], order)
+
+        fig = go.Figure()
+        for category in categories:
+            values = data.loc[data[x_col] == category, y_col]
+            fig.add_trace(
+                go.Violin(
+                    x=values,
+                    y=[category_label(category)] * len(values),
+                    orientation='h',
+                    side='positive',             # Cloud above the line
+                    spanmode='hard',             # No tails past the real data
+                    width=1.1,
+                    box=dict(visible=True, width=0.2, fillcolor='white', line=dict(color='#444444', width=1.5)),
+                    points='all',
+                    pointpos=-0.35,              # Rain below the line
+                    jitter=0.3,
+                    marker=dict(size=4, opacity=0.35, color=self.color),
+                    line_color=self.color,
+                    name=category_label(category),
+                )
+            )
+
+        counts = data[x_col].value_counts()
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            height=max(self.height, len(categories) * 55 + 200),
+            xaxis_title=y_col,
+            yaxis_type='category',
+            yaxis_categoryorder='array',
+            yaxis_categoryarray=[category_label(c) for c in reversed(categories)],
+            yaxis_tickvals=[category_label(c) for c in categories],
+            yaxis_ticktext=[f"{category_label(c)}<br><sup>n={counts.get(c, 0):,}</sup>" for c in categories],
+        )
+
+    def plot_scatter_density(
+        self,
+        df: pd.DataFrame,
+        x_col: str,
+        y_col: str,
+        title: str = "Where do the points concentrate?",
+        subtitle: str = "Every point, over the number of points per hexagon",
+        footer: str = None,
+        num_hexes: int = 40,
+        point_size: int = 3,
+        point_opacity: float = 0.05
+    ) -> go.Figure:
+        """
+        Create a scatter plot over hexagonal bins, for data with too many points to tell apart.
+
+        Hexagons are shaded on a log scale. The result depends on their size, so compare
+        a few values of num_hexes.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per point
+        x_col : str
+            Column name for values on x-axis
+        y_col : str
+            Column name for values on y-axis
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        num_hexes : int, optional
+            Number of hexagons across the plot (default: 40)
+        point_size : int, optional
+            Size of the points in pixels (default: 3)
+        point_opacity : float, optional
+            Opacity of the points (default: 0.05). Raise it for smaller data, lower it if
+            the points hide the hexagons
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive scatter figure with a density layer
+
+        Raises
+        ------
+        ValueError
+            If the columns are the same, not numerical or without complete rows
+        """
+        if x_col == y_col:
+            raise ValueError("x_col and y_col must be different columns")
+        for column in (x_col, y_col):
+            if not pd.api.types.is_numeric_dtype(df[column]):
+                raise ValueError(f"'{column}' must be numerical")
+        data = df[[x_col, y_col]].replace([np.inf, -np.inf], np.nan).dropna()
+        if data.empty:
+            raise ValueError("There is nothing to show, no row has both values")
+        x, y = data[x_col].to_numpy(dtype=float), data[y_col].to_numpy(dtype=float)
+        margin = dict(l=90, r=130, t=100, b=90 if footer is None else 110)
+
+        # Fix the axis ranges, so that the hexagons are regular on screen
+        x_pad, y_pad = (np.ptp(x) or 1) * 0.04, (np.ptp(y) or 1) * 0.04
+        x_range, y_range = [x.min() - x_pad, x.max() + x_pad], [y.min() - y_pad, y.max() + y_pad]
+        hex_width = (x_range[1] - x_range[0]) / num_hexes
+        hex_pixels = (self.width - margin['l'] - margin['r']) / num_hexes
+        pixel_height = (y_range[1] - y_range[0]) / (self.height - margin['t'] - margin['b'])
+        row_height = np.sqrt(3) * hex_pixels * pixel_height
+        center_x, center_y, counts = hexbin(x, y, hex_width, row_height)
+
+        # Shade by log count. A trace has one fill color, so use one trace per shade
+        shades = px.colors.sample_colorscale('Greys', np.linspace(0.15, 0.95, 12))
+        log_counts = np.log10(counts)
+        log_max = max(log_counts.max(), 1)
+        shade_index = np.round(log_counts / log_max * (len(shades) - 1)).astype(int)
+        corner_x = np.array([0, 0.5, 0.5, 0, -0.5, -0.5, 0]) * hex_width
+        corner_y = np.array([2, 1, -1, -2, -1, 1, 2]) / 6 * row_height
+
+        fig = go.Figure()
+        for index in np.unique(shade_index):
+            hexes = shade_index == index
+            # NaN separates the outlines of the hexagons
+            outline_x = np.column_stack([center_x[hexes][:, None] + corner_x, np.full(hexes.sum(), np.nan)])
+            outline_y = np.column_stack([center_y[hexes][:, None] + corner_y, np.full(hexes.sum(), np.nan)])
+            fig.add_trace(
+                go.Scatter(
+                    x=outline_x.ravel(),
+                    y=outline_y.ravel(),
+                    mode='lines',
+                    line=dict(color=shades[index], width=0.5),
+                    fill='toself',
+                    fillcolor=shades[index],
+                    hoverinfo='skip',
+                )
+            )
+
+        # Invisible centers carry the hover text and the color bar
+        ticks = [10 ** power for power in range(int(log_max) + 1)]
+        fig.add_trace(
+            go.Scatter(
+                x=center_x,
+                y=center_y,
+                mode='markers',
+                marker=dict(
+                    opacity=0,
+                    size=hex_pixels,
+                    color=log_counts,
+                    cmin=0,
+                    cmax=log_max,
+                    colorscale=shades,
+                    colorbar=dict(
+                        title='Points per<br>hexagon',
+                        tickvals=np.log10(ticks),
+                        ticktext=[f"{tick:,}" for tick in ticks],
+                    ),
+                ),
+                customdata=counts,
+                name='Hexagons',
+                hovertemplate=(
+                    "<b>%{customdata:,} points</b><br>" +
+                    f"{x_col}: about " + "%{x:,.2f}<br>" +
+                    f"{y_col}: about " + "%{y:,.2f}<extra></extra>"
+                ),
+            )
+        )
+        fig.add_trace(
+            go.Scattergl(
+                x=x,
+                y=y,
+                mode='markers',
+                marker=dict(color=self.color, size=point_size, opacity=point_opacity),
+                name='Points',
+                hoverinfo='skip',
+            )
+        )
+
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            margin_l=margin['l'],
+            margin_r=margin['r'],
+            margin_b=margin['b'],
+            xaxis_title=x_col,
+            xaxis_range=x_range,
+            yaxis_title=y_col,
+            yaxis_range=y_range,
+        )
