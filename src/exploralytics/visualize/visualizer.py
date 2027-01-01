@@ -1,3 +1,4 @@
+import html
 import re
 import textwrap
 
@@ -9,16 +10,27 @@ from plotly.subplots import make_subplots
 
 from . import exploration
 from ._geometry import hexbin, squarify, whole_percentages
+from ._text import (
+    WordCounts,
+    find_themes,
+    group_related,
+    layout_islands,
+    place_labels,
+    reduce_to_plane,
+    rounded_box
+)
 from .utils import (
     identify_num_rows,
     highlight_bars_colors,
+    mix_colors,
     add_footer,
     category_label,
     check_data,
     check_part_to_whole,
     check_unique,
     format_values,
-    ordered_categories
+    ordered_categories,
+    share_label
 )
 
 # Colors for categories after the first, which uses the instance color. The order
@@ -125,9 +137,10 @@ class Visualizer:
         Choose and create the charts that suit the columns of a dataframe.
 
         Shows missing values, the distribution of every number, the most common values of
-        every category and the correlations. Adds the pair of numbers with the strongest
-        correlation, and the category whose groups differ the most, if there are any. Each
-        chart is named after the plot method that made it, so you can make your own version.
+        every category, the most common words of every text and the correlations. Adds the
+        pair of numbers with the strongest correlation, and the category whose groups differ
+        the most, if there are any. Each chart is named after the plot method that made it, so
+        you can make your own version.
 
         Parameters
         ----------
@@ -202,11 +215,7 @@ class Visualizer:
         if top_n:
             missing = missing.head(top_n)
         shares = missing['count'] / len(df)
-        # Do not round a few missing values to 0%, or a few present ones to 100%
-        labels = [
-            "<0.1%" if share < 0.001 else ">99.9%" if 0.999 < share < 1 else f"{share:.1%}"
-            for share in shares
-        ]
+        labels = [share_label(share) for share in shares]
 
         fig = go.Figure(
             go.Bar(
@@ -1990,4 +1999,758 @@ class Visualizer:
             xaxis_range=x_range,
             yaxis_title=y_col,
             yaxis_range=y_range,
+        )
+
+    def _plot_shares(
+        self, names: list, counts: list, total: int, title: str, subtitle: str, footer: str, unit: str, hover: list
+    ) -> go.Figure:
+        """Draw horizontal bars for the share of rows that each name is found in."""
+        shares = [count / total for count in counts]
+        fig = go.Figure(
+            go.Bar(
+                x=shares,
+                y=list(range(len(names))),
+                orientation='h',
+                marker_color=self.color,
+                text=[f"{share_label(share)} ({count:,})" for share, count in zip(shares, counts)],
+                textposition='outside',
+                cliponaxis=False,
+                customdata=list(zip(names, hover)),
+                hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<extra></extra>",
+            )
+        )
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            height=max(self.height, len(names) * 24 + 200),
+            margin_r=130,  # Room for the label of the longest bar
+            xaxis_title="Share of rows",
+            xaxis_range=[0, max(shares)],
+            xaxis_tickformat='.0%' if max(shares) >= 0.05 else '.1%',
+            yaxis_title=unit,
+            yaxis_tickvals=list(range(len(names))),
+            yaxis_ticktext=names,
+            yaxis_range=[len(names) - 0.5, -0.5],
+        )
+
+    def plot_top_words(
+        self,
+        df: pd.DataFrame,
+        text_col: str,
+        title: str = None,
+        subtitle: str = None,
+        footer: str = None,
+        ngram: int = 1,
+        top_n: int = 20,
+        stopwords: list = None
+    ) -> go.Figure:
+        """
+        Create a horizontal bar plot of the words or phrases found in the most rows.
+
+        Counts rows instead of uses, so one row that repeats a word does not decide the
+        result. Leaves out common English and Filipino words, numbers, links and mentions.
+        Words are not reduced to a stem, so "deliver" and "delivery" are counted apart.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one text per row
+        text_col : str
+            Column name with the text
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title. If None, tells how many rows have text
+        footer : str, optional
+            Text to show at bottom of plot
+        ngram : int, optional
+            Number of words per phrase (default: 1). Phrases are words that stand next to
+            each other in the text, and neither start nor end with a common word
+        top_n : int, optional
+            Number of bars to show (default: 20). If None, shows all
+        stopwords : list of str, optional
+            More words or phrases to leave out
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive bar plot
+
+        Raises
+        ------
+        ValueError
+            If no word is used in more than one row
+        """
+        check_data(df, text_col)
+        words = WordCounts(df[text_col], ngram, stopwords)
+        common, uses, total = words.most_common(top_n), words.uses(), len(words.rows)
+        return self._plot_shares(
+            [term for term, _ in common],
+            [count for _, count in common],
+            total,
+            title or f"Which {words.unit}s come up the most?",
+            subtitle or f"Share of the {total:,} rows with text that use each {words.unit}",
+            footer,
+            words.unit.capitalize(),
+            [f"In {count:,} of {total:,} rows<br>Used {uses[term]:,} times" for term, count in common],
+        )
+
+    def plot_word_comparison(
+        self,
+        df: pd.DataFrame,
+        text_col: str,
+        group_col: str,
+        title: str = None,
+        subtitle: str = None,
+        footer: str = None,
+        groups: tuple = None,
+        ngram: int = 1,
+        top_n: int = 10,
+        stopwords: list = None
+    ) -> go.Figure:
+        """
+        Create diverging bars of the words that one group uses more than another.
+
+        Bar length is the difference between the shares of rows that use the word. Shows
+        only differences that are unlikely to be chance, at least three standard errors.
+        A group that writes longer texts uses more of most words, so compare texts of
+        similar length.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one text per row
+        text_col : str
+            Column name with the text
+        group_col : str
+            Column name with the groups
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        groups : tuple, optional
+            The two groups to compare. Needed if group_col has more than two
+        ngram : int, optional
+            Number of words per phrase (default: 1)
+        top_n : int, optional
+            Most words to show per group (default: 10)
+        stopwords : list of str, optional
+            More words or phrases to leave out
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive bar plot, which says so if there are no clear differences
+
+        Raises
+        ------
+        ValueError
+            If there are not exactly two groups with text
+        """
+        check_data(df, text_col, group_col)
+        data = df[[text_col, group_col]].dropna().reset_index(drop=True)
+        found = ordered_categories(data[group_col])
+        groups = found if groups is None else list(groups)
+        if len(groups) != 2 or groups[0] == groups[1]:
+            raise ValueError(
+                f"Choose two groups of '{group_col}' to compare, such as groups={tuple(found[:2])!r}"
+                if len(found) > 1 else f"'{group_col}' has only one group"
+            )
+        missing = [group for group in groups if group not in found]
+        if missing:
+            raise ValueError(f"'{group_col}' has no group {missing[0]!r}. Groups: {', '.join(map(str, found[:10]))}")
+
+        data = data[data[group_col].isin(groups)]
+        words = WordCounts(data[text_col], ngram, stopwords)
+        labels = data[group_col].loc[words.labels].to_numpy()
+        positions = [np.flatnonzero(labels == group) for group in groups]
+        sizes = [len(position) for position in positions]
+        names = [category_label(group) for group in groups]
+        if not all(sizes):
+            raise ValueError(f"There is nothing to compare, '{names[sizes.index(0)]}' has no text")
+        counts = [words.in_rows(position) for position in positions]
+
+        rows = []
+        for term in counts[0].keys() | counts[1].keys():
+            first, second = (count[term] / size for count, size in zip(counts, sizes))
+            pooled = (counts[0][term] + counts[1][term]) / sum(sizes)
+            error = np.sqrt(pooled * (1 - pooled) * (1 / sizes[0] + 1 / sizes[1]))
+            if counts[0][term] + counts[1][term] >= 5 and error > 0 and abs(first - second) >= 3 * error:
+                rows.append((term, first, second, second - first))
+        rows.sort(key=lambda row: (-abs(row[3]), row[0]))
+        left = [row for row in rows if row[3] < 0][:top_n]
+        right = [row for row in rows if row[3] > 0][:top_n]
+        shown = left + right
+
+        fig = go.Figure()
+        for name, part, offset, color in (
+            (names[0], left, 0, NEUTRAL_COLOR), (names[1], right, len(left), self.color)
+        ):
+            fig.add_trace(
+                go.Bar(
+                    x=[row[3] for row in part] or [None],
+                    y=list(range(offset, offset + len(part))) or [None],
+                    orientation='h',
+                    marker_color=color,
+                    name=f"More in {name}",
+                    text=[f"{share_label(row[1])} vs {share_label(row[2])}" for row in part],
+                    textposition='outside',
+                    cliponaxis=False,
+                    customdata=[(row[0], share_label(row[1]), share_label(row[2])) for row in part],
+                    hovertemplate=(
+                        "<b>%{customdata[0]}</b><br>" +
+                        f"{names[0]}: " + "%{customdata[1]} of rows<br>" +
+                        f"{names[1]}: " + "%{customdata[2]} of rows<extra></extra>"
+                    ),
+                )
+            )
+        if not shown:
+            fig.add_annotation(
+                text="No clear differences", x=0.5, y=0.5, xref='paper', yref='paper', showarrow=False, font_size=20
+            )
+        reach = max((abs(row[3]) for row in shown), default=1)
+        # Axis labels without a minus sign, at round numbers
+        step = next(s for s in (0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50) if s >= reach * 100 / 3 or s == 50)
+        ticks = [i * step for i in range(-int(reach * 100 / step), int(reach * 100 / step) + 1)]
+        return self._apply_layout(
+            fig,
+            title or f"Which {words.unit}s set {names[0]} and {names[1]} apart?",
+            subtitle or f"Share of rows that use each {words.unit}: {names[0]} (n={sizes[0]:,}) vs "
+                        f"{names[1]} (n={sizes[1]:,})",
+            footer,
+            height=max(self.height, len(shown) * 24 + 220),
+            showlegend=True,
+            barmode='overlay',
+            xaxis_title="Difference in percentage points",
+            xaxis_range=[-reach * 1.35, reach * 1.35],
+            xaxis_tickvals=[tick / 100 for tick in ticks],
+            xaxis_ticktext=[f"{abs(tick):g}" for tick in ticks],
+            xaxis_visible=bool(shown),
+            yaxis_visible=bool(shown),
+            yaxis_tickvals=list(range(len(shown))),
+            yaxis_ticktext=[row[0] for row in shown],
+            yaxis_range=[max(len(shown), 1) - 0.5, -0.5],
+        )
+
+    def plot_word_pairs(
+        self,
+        df: pd.DataFrame,
+        text_col: str,
+        title: str = "Which words are used together?",
+        subtitle: str = None,
+        footer: str = None,
+        top_n: int = 20,
+        stopwords: list = None,
+        colorscale: str = "Blues"
+    ) -> go.Figure:
+        """
+        Create a heatmap of how often the most common words are used in the same row.
+
+        Of the rows with at least one of two words, shows the share with both. That way,
+        common words do not pair with everything. Related words are placed next to each
+        other, so themes show up as blocks.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one text per row
+        text_col : str
+            Column name with the text
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        top_n : int, optional
+            Number of words to show (default: 20)
+        stopwords : list of str, optional
+            More words to leave out
+        colorscale : str or list, optional
+            Colorscale of the cells, which should run from light to dark (default: "Blues")
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive heatmap figure
+
+        Raises
+        ------
+        ValueError
+            If fewer than two words are used in more than one row
+        """
+        check_data(df, text_col)
+        words = WordCounts(df[text_col], 1, stopwords)
+        terms = [term for term, _ in words.most_common(top_n)]
+        if len(terms) < 2:
+            raise ValueError("Word pairs need at least 2 words that are used in more than one row")
+        used = np.array([[term in row for term in terms] for row in words.rows], dtype=float)
+        both = used.T @ used
+        either = both.diagonal()[:, None] + both.diagonal() - both
+        share = both / either
+        order = group_related(share)
+        terms = [terms[i] for i in order]
+        both, share = both[np.ix_(order, order)], share[np.ix_(order, order)]
+        np.fill_diagonal(share, np.nan)
+
+        fig = go.Figure(
+            go.Heatmap(
+                z=share,
+                x=terms,
+                y=terms,
+                colorscale=colorscale,
+                zmin=0,
+                zmax=max(np.nanmax(share), 0.01),
+                xgap=1,
+                ygap=1,
+                customdata=both,
+                hoverongaps=False,
+                colorbar=dict(title="Rows with<br>both words", tickformat='.0%'),
+                hovertemplate=(
+                    "<b>%{y}</b> and <b>%{x}</b><br>" +
+                    "Together in %{customdata:,} rows<br>" +
+                    "%{z:.0%} of the rows with either word<extra></extra>"
+                ),
+            )
+        )
+        return self._apply_layout(
+            fig, title,
+            subtitle or "Of the rows with at least one of two words, the share with both",
+            footer,
+            height=max(self.height, len(terms) * 20 + 250),
+            xaxis_type='category',
+            xaxis_tickangle=-45,
+            xaxis_tickvals=terms,
+            yaxis_type='category',
+            yaxis_tickvals=terms,
+            yaxis_autorange='reversed',
+        )
+
+    def plot_word_spread(
+        self,
+        df: pd.DataFrame,
+        text_col: str,
+        title: str = None,
+        subtitle: str = None,
+        footer: str = None,
+        ngram: int = 1,
+        top_n: int = 300,
+        min_uses: int = 5,
+        stopwords: list = None
+    ) -> go.Figure:
+        """
+        Create a scatter plot that tells words many rows use from words few rows repeat.
+
+        The line is the number of rows to expect if the uses of a word were scattered at
+        random. Words in less than half of that have another color. Most useful for
+        longer texts, as short ones rarely repeat a word.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one text per row
+        text_col : str
+            Column name with the text
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        ngram : int, optional
+            Number of words per phrase (default: 1)
+        top_n : int, optional
+            Number of words to show, the most used ones (default: 300)
+        min_uses : int, optional
+            Fewest uses a word needs to be shown (default: 5)
+        stopwords : list of str, optional
+            More words or phrases to leave out
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive scatter figure. Labels only the words that stand out
+
+        Raises
+        ------
+        ValueError
+            If no word is used often enough
+        """
+        check_data(df, text_col)
+        words = WordCounts(df[text_col], ngram, stopwords)
+        in_rows = words.in_rows()
+        ranked = sorted(words.uses().items(), key=lambda item: (-item[1], item[0]))
+        ranked = [(term, count) for term, count in ranked if count >= min_uses][:top_n]
+        if not ranked:
+            raise ValueError(f"There is nothing to show, no {words.unit} is used {min_uses} times or more")
+        terms = [term for term, _ in ranked]
+        uses = np.array([count for _, count in ranked])
+        rows = np.array([in_rows[term] for term in terms])
+        line_x = np.geomspace(uses.min(), max(uses.max(), uses.min() * 1.1), 50)
+        line_y = words.expected_rows(line_x)
+        spread = rows / np.interp(uses, line_x, line_y)
+        repeated = spread < 1 / 2
+
+        # Both axes are logarithmic. Widen them, so that points and labels at the edge fit
+        ranges = []
+        for values in (np.append(line_x, uses), np.append(line_y, rows)):
+            low, high = np.log10(values.min()), np.log10(values.max())
+            pad = max(high - low, 0.3) * 0.08
+            ranges.append([low - pad, high + pad])
+        (x_low, x_high), (y_low, y_high) = ranges
+
+        # Label the most repeated and the most used words, where there is room
+        candidates = [i for i in np.argsort(spread, kind='stable') if repeated[i]][:12]
+        candidates += [i for i in range(len(terms)) if i not in candidates][:25]
+        candidates = np.array(candidates)
+        kept = place_labels(
+            (np.log10(uses[candidates]) - x_low) / (x_high - x_low) * (self.width - 160),
+            (np.log10(rows[candidates]) - y_low) / (y_high - y_low) * (self.height - 250),
+            [terms[i] for i in candidates],
+        )
+        labeled = {i for i, position in zip(candidates, kept) if position}
+
+        fig = go.Figure(
+            go.Scatter(x=line_x, y=line_y, mode='lines', line=dict(color='lightgrey', width=2),
+                       showlegend=False, hoverinfo='skip')
+        )
+        for name, chosen, color in (
+            ("Spread over many rows", ~repeated, self.color),
+            ("Repeated in few rows", repeated, self._palette()[2]),
+        ):
+            index = np.flatnonzero(chosen)
+            fig.add_trace(
+                go.Scatter(
+                    x=uses[index],
+                    y=rows[index],
+                    mode='markers+text',
+                    marker=dict(color=color, size=8, opacity=0.7),
+                    text=[terms[i] if i in labeled else "" for i in index],
+                    textposition='top center',
+                    cliponaxis=False,
+                    name=name,
+                    customdata=[(terms[i], uses[i] / rows[i]) for i in index],
+                    hovertemplate=(
+                        "<b>%{customdata[0]}</b><br>" +
+                        "Used %{x:,} times, in %{y:,} rows<br>" +
+                        "%{customdata[1]:.1f} times per row that has it<extra></extra>"
+                    ),
+                )
+            )
+        return self._apply_layout(
+            fig,
+            title or f"Which {words.unit}s are common, and which are only repeated?",
+            subtitle or f"{words.unit.capitalize()}s below the line are in fewer rows than their uses suggest",
+            footer,
+            showlegend=True,
+            xaxis=dict(title_text="Times used", type='log', range=[x_low, x_high], dtick='D2', tickformat=',d'),
+            yaxis=dict(title_text="Rows that use it", type='log', range=[y_low, y_high], dtick='D2', tickformat=',d'),
+        )
+
+    def plot_word_cloud(
+        self,
+        df: pd.DataFrame,
+        text_col: str,
+        title: str = "What do people talk about?",
+        subtitle: str = "Bigger words are in more rows. Words on the same island are used together",
+        footer: str = None,
+        top_n: int = 60,
+        stopwords: list = None
+    ) -> go.Figure:
+        """
+        Create a word cloud shaped like a map, where every theme is an island.
+
+        In most word clouds, place and color mean nothing. Here, words that are often used
+        in the same rows share an island and a color. Smaller themes and words without one
+        are on a grey island. Use plot_top_words to compare exact values.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one text per row
+        text_col : str
+            Column name with the text
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title
+        footer : str, optional
+            Text to show at bottom of plot
+        top_n : int, optional
+            Number of words to show (default: 60)
+        stopwords : list of str, optional
+            More words to leave out
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive word cloud. Hover to see how many rows use a word
+
+        Raises
+        ------
+        ValueError
+            If no word is used in more than one row
+        """
+        check_data(df, text_col)
+        words = WordCounts(df[text_col], 1, stopwords)
+        common, total = words.most_common(top_n), len(words.rows)
+        terms, counts = [term for term, _ in common], np.array([count for _, count in common])
+
+        # Correlate the words, so that common ones are not related to everything
+        used = np.array([[term in row for term in terms] for row in words.rows], dtype=float)
+        used -= used.mean(axis=0)
+        spread = np.sqrt((used ** 2).sum(axis=0))
+        spread[spread == 0] = 1  # Words in every row
+        related = (used / spread).T @ (used / spread)
+        groups = find_themes(related, max(0.1, 2 / np.sqrt(total)))
+
+        # The largest themes get a color, the other words share a grey island
+        palette = self._palette()
+        groups = sorted((sorted(group) for group in groups), key=lambda group: -counts[group].sum())
+        themes = [group for group in groups if len(group) >= 2][:len(palette)]
+        others = sorted(set(range(len(terms))) - {word for group in themes for word in group})
+        islands = themes + ([others] if others else [])
+        colors = palette[:len(themes)] + ([NEUTRAL_COLOR] if others else [])
+
+        margin = dict(l=30, r=30, t=90, b=30)
+        if footer is not None:  # A long footer takes more room
+            margin['b'] = self._apply_layout(go.Figure(), title, subtitle, footer, margin_l=30).layout.margin.b
+        width = self.width - margin['l'] - margin['r']
+        height = self.height - margin['t'] - margin['b']
+        sizes = 60 * np.sqrt(np.clip(counts / counts.max(), 0.05, 1))
+        centers, boxes = layout_islands(islands, terms, sizes, width / height)
+
+        # Fit the map in the figure
+        pad = 8  # Land around the words, in pixels before scaling, with as much water around it
+        left, bottom = boxes[:, 0].min() - 2 * pad, boxes[:, 2].min() - 2 * pad
+        map_width, map_height = boxes[:, 1].max() + 2 * pad - left, boxes[:, 3].max() + 2 * pad - bottom
+        scale = min(width / map_width, height / map_height, 1.6)
+        shift = [(width / scale - map_width) / 2 - left, (height / scale - map_height) / 2 - bottom]
+        centers = (centers + shift) * scale
+        boxes = (boxes + [shift[0], shift[0], shift[1], shift[1]]) * scale
+
+        # Draw the islands from rounded boxes around the words: shallow water first, then land
+        shapes = []
+        for spread_by, lightness in ((2 * pad, 0.88), (pad, 0.7)):
+            for group, color in zip(islands, colors):
+                fill = mix_colors(color if color.startswith("#") else NEUTRAL_COLOR, "#FFFFFF", lightness)
+                for word in group:
+                    shapes.append(dict(
+                        type='path',
+                        path=rounded_box(*(boxes[word] + np.array([-1, 1, -1, 1]) * spread_by * scale)),
+                        fillcolor=fill,
+                        opacity=1,
+                        line_width=0,
+                        layer='below',
+                    ))
+
+        fig = go.Figure()
+        for group, color in zip(islands, colors):
+            is_theme = len(fig.data) < len(themes)
+            fig.add_trace(
+                go.Scatter(
+                    x=centers[group, 0],
+                    y=centers[group, 1],
+                    mode='text',
+                    text=[terms[word] for word in group],
+                    textfont=dict(size=sizes[group] * scale, color=mix_colors(color, "#000000", 0.6)),
+                    name=terms[group[0]] if is_theme else "Other words",
+                    customdata=[(f"{counts[word]:,}", share_label(counts[word] / total)) for word in group],
+                    hovertemplate=(
+                        "<b>%{text}</b><br>In %{customdata[0]} rows (%{customdata[1]})<br>" +
+                        (f"Theme: {', '.join(terms[word] for word in group[:4])}" if is_theme else "Smaller themes and other words") +
+                        "<extra></extra>"
+                    ),
+                )
+            )
+        return self._apply_layout(
+            fig, title, subtitle, footer,
+            shapes=shapes,
+            margin_l=margin['l'],
+            margin_r=margin['r'],
+            margin_t=margin['t'],
+            margin_b=margin['b'],
+            xaxis_visible=False,
+            xaxis_range=[0, width],
+            yaxis_visible=False,
+            yaxis_range=[0, height],
+        )
+
+    def plot_embeddings(
+        self,
+        df: pd.DataFrame,
+        vectors,
+        text_col: str = None,
+        color_col: str = None,
+        title: str = "What is similar to what?",
+        subtitle: str = None,
+        footer: str = None,
+        method: str = "pca",
+        max_labels: int = 30
+    ) -> go.Figure:
+        """
+        Create a map of embeddings, where rows with similar vectors are close together.
+
+        Bring your own vectors, for example from sentence-transformers or an API. They can
+        describe anything, such as texts, images or products.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame
+            Data to plot, one row per vector
+        vectors : array-like or str
+            Vectors in the order of the rows, or the name of a column that holds them.
+            Vectors with two values are used as the position
+        text_col : str, optional
+            Column name with text for the labels and the hover text
+        color_col : str, optional
+            Column name for the color. Numbers with more than 10 different values get a
+            continuous scale
+        title : str, optional
+            Main title of plot
+        subtitle : str, optional
+            Subtitle shown below main title. If None, explains how to read the distances
+        footer : str, optional
+            Text to show at bottom of plot
+        method : str, optional
+            How to bring the vectors down to two dimensions. "pca" (default) keeps the
+            overall picture. "tsne" separates groups more clearly, but the distance between
+            groups means little, and it needs scikit-learn
+        max_labels : int, optional
+            Most labels to show (default: 30). Labels that would overlap are left out
+
+        Returns
+        -------
+        plotly.graph_objects.Figure
+            Interactive scatter figure
+
+        Raises
+        ------
+        ValueError
+            If there is not one complete vector per row
+        ImportError
+            If method is "tsne" and scikit-learn is not installed
+        """
+        check_data(df)
+        for column in (text_col, color_col):
+            check_data(df, column)
+        if method not in ("pca", "tsne"):
+            raise ValueError(f"method must be 'pca' or 'tsne', not {method!r}")
+        if isinstance(vectors, str):
+            check_data(df, vectors)
+            vectors = df[vectors].tolist()
+        try:
+            vectors = np.asarray(vectors, dtype=float)
+        except (TypeError, ValueError):
+            raise ValueError("vectors must be lists of numbers that all have the same length") from None
+        if vectors.ndim != 2 or vectors.shape[1] < 2:
+            raise ValueError("vectors must have one row per vector, and at least 2 numbers in each")
+        if len(vectors) != len(df):
+            raise ValueError(f"There must be one vector per row, found {len(vectors):,} for {len(df):,} rows")
+        if len(vectors) < 2:
+            raise ValueError("A map of embeddings needs at least 2 rows")
+        if not np.isfinite(vectors).all():
+            raise ValueError("vectors has missing or infinite values")
+
+        if vectors.shape[1] == 2:
+            points, note = vectors, "Rows that are close together are similar"
+        elif method == "pca":
+            points, kept = reduce_to_plane(vectors)
+            note = f"Rows that are close together are similar. This view keeps {kept:.0%} of the differences"
+        else:
+            try:
+                from sklearn.manifold import TSNE
+            except ImportError:
+                raise ImportError("method='tsne' needs scikit-learn: pip install scikit-learn") from None
+            if len(vectors) < 5:
+                raise ValueError("method='tsne' needs at least 5 rows")
+            points = TSNE(
+                n_components=2, init='pca', perplexity=min(30, (len(vectors) - 1) / 3), random_state=0
+            ).fit_transform(vectors).astype(float)
+            note = "Neighbors are similar. The distance between groups means little"
+
+        # Split the rows into traces, one per color
+        rows = [(None, np.arange(len(df)), dict(color=self.color))]
+        color_name = ""
+        if color_col is not None:
+            values = df[color_col].reset_index(drop=True)
+            if pd.api.types.is_numeric_dtype(values) and values.nunique() > 10:
+                rows = [(None, np.arange(len(df)), dict(
+                    color=values.astype(float), colorscale='Viridis', colorbar_title=str(color_col)
+                ))]
+            else:
+                labels = self._fold_categories(values.value_counts().index)
+                names = values.map(labels).astype(object).where(values.notna(), "No value")
+                order = list(dict.fromkeys(labels.values())) + (["No value"] if values.isna().any() else [])
+                colors = self._category_colors([name for name in order if name != "No value"])
+                symbols = ['circle', 'diamond', 'square', 'triangle-up', 'cross', 'star', 'triangle-down', 'x']
+                rows = [
+                    (name, np.flatnonzero(names == name),
+                     dict(color=colors.get(name, NEUTRAL_COLOR), symbol=symbols[i % len(symbols)]))
+                    for i, name in enumerate(order)
+                ]
+            color_name = f"<b>{color_col}</b>: " + "%{customdata[1]}<br>"
+        shown = (["" for _ in range(len(df))] if color_col is None
+                 else [category_label(value) if pd.notna(value) else "No value" for value in df[color_col]])
+
+        # Use one scale for both axes, so that distances are right on screen
+        has_legend = len(rows) > 1
+        margin = dict(l=40, r=40 if has_legend or 'colorbar_title' not in rows[0][2] else 130,
+                      b=40 if footer is None else 110)
+        width = self.width - margin['l'] - margin['r']
+        height = self.height - (125 if has_legend else 100) - margin['b']
+        low, high = points.min(axis=0), points.max(axis=0)
+        unit = max((high - low) / [width * 0.84, height * 0.88]) or 1
+        x_low, y_low = (low + high) / 2 - np.array([width, height]) * unit / 2
+
+        texts, positions = [""] * len(df), ["top center"] * len(df)
+        hover = [""] * len(df)
+        if text_col is not None:
+            full = ["" if pd.isna(text) else " ".join(str(text).split()) for text in df[text_col]]
+            hover = ["<br>".join(textwrap.wrap(html.escape(textwrap.shorten(text, 300, placeholder="…")), 60)) + "<br>"
+                     for text in full]
+            # Try the rows in random order, so that labels are not all from the first ones
+            order = np.random.default_rng(0).permutation(len(df))
+            short = [text if len(text) <= 28 else text[:27].rstrip() + "…" for text in full]
+            fits = place_labels(
+                (points[order, 0] - x_low) / unit,
+                (points[order, 1] - y_low) / unit,
+                [short[i] for i in order],
+                width=width,
+                positions=("middle right", "middle left", "top center", "bottom center"),
+                avoid_points=True,
+            ) if len(df) <= 5000 else []
+            for i, position in [(i, position) for i, position in zip(order, fits) if position][:max_labels]:
+                texts[i], positions[i] = html.escape(short[i]), position
+
+        fig = go.Figure()
+        for name, index, marker in rows:
+            fig.add_trace(
+                (go.Scatter if len(df) <= 5000 else go.Scattergl)(
+                    x=points[index, 0],
+                    y=points[index, 1],
+                    mode='markers+text' if any(texts) else 'markers',
+                    marker=dict(size=10 if len(df) <= 500 else 6, opacity=0.85 if len(df) <= 500 else 0.6, **marker),
+                    text=[texts[i] for i in index] if any(texts) else None,
+                    textposition=[positions[i] for i in index] if any(texts) else None,
+                    textfont_size=12,
+                    cliponaxis=False if len(df) <= 5000 else None,
+                    name=name,
+                    customdata=[(hover[i], shown[i]) for i in index],
+                    hovertemplate="%{customdata[0]}" + color_name + "<extra></extra>",
+                    hoverinfo=None if text_col or color_col else 'skip',
+                )
+            )
+        return self._apply_layout(
+            fig, title, subtitle or note, footer,
+            showlegend=has_legend,
+            margin_l=margin['l'],
+            margin_r=margin['r'],
+            margin_b=margin['b'],
+            xaxis_visible=False,
+            xaxis_range=[x_low, x_low + width * unit],
+            yaxis_visible=False,
+            yaxis_range=[y_low, y_low + height * unit],
+            yaxis_scaleanchor='x',
         )

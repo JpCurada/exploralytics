@@ -329,6 +329,23 @@ def format_values(values, signed: bool = False, scale: float = None) -> list[str
     # Adding zero turns -0.0 into 0.0
     return [f"{round(value, decimals) + 0.0:{'+' if signed else ''},.{decimals}f}" for value in values]
 
+def share_label(share: float) -> str:
+    """Format a share as a percentage, without rounding a few to 0% or almost all to 100%."""
+    if share == 0:
+        return "0%"
+    if share < 0.001:
+        return "<0.1%"
+    if 0.999 < share < 1:
+        return ">99.9%"
+    return f"{share:.1%}"
+
+def mix_colors(color: str, other: str, share: float) -> str:
+    """Mix a share of another color into a color. Returns colors that are not hex codes as they are."""
+    if not all(re.fullmatch(r"#[0-9A-Fa-f]{6}", value) for value in (color, other)):
+        return color
+    parts = [(int(color[i:i + 2], 16), int(other[i:i + 2], 16)) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(a + (b - a) * share):02X}" for a, b in parts)
+
 def check_unique(categories: pd.Series) -> None:
     """Raise ValueError if a category appears more than once."""
     repeated = categories[categories.duplicated()].unique()

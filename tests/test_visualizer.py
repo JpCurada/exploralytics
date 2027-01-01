@@ -10,6 +10,10 @@ import pytest
 import exploralytics
 from exploralytics import Visualizer
 from exploralytics.visualize._geometry import hexbin, squarify, whole_percentages
+from exploralytics.visualize._stopwords import ENGLISH, FILIPINO, NEGATIONS
+from exploralytics.visualize._text import (
+    WordCounts, find_themes, group_related, layout_islands, place_labels, reduce_to_plane, split_phrases
+)
 from exploralytics.visualize.utils import _wrap_html, category_label, format_values, highlight_bars_colors, identify_num_rows, ordered_categories
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +27,7 @@ def df():
         "b": rng.normal(size=20),
         "small_int": np.arange(20, dtype="int32"),
         "group": list("wxyz") * 5,
+        "text": ["good food", "good service, bad food", "Hindi masarap ang food", None] * 5,
         "half": ["first"] * 10 + ["second"] * 10,
         "date": pd.date_range("2024-01-15", periods=20, freq="7D"),
     })
@@ -35,6 +40,12 @@ def totals():
 
 # Every plot method goes here: name -> call(viz, df, totals, **common options)
 PLOTS = {
+    "plot_word_cloud": lambda v, df, totals, **kw: v.plot_word_cloud(df, "text", **kw),
+    "plot_embeddings": lambda v, df, totals, **kw: v.plot_embeddings(df, df[["a", "b", "small_int"]], "text", **kw),
+    "plot_top_words": lambda v, df, totals, **kw: v.plot_top_words(df, "text", **kw),
+    "plot_word_comparison": lambda v, df, totals, **kw: v.plot_word_comparison(df, "text", "half", **kw),
+    "plot_word_pairs": lambda v, df, totals, **kw: v.plot_word_pairs(df, "text", **kw),
+    "plot_word_spread": lambda v, df, totals, **kw: v.plot_word_spread(df, "text", **kw),
     "plot_missing_values": lambda v, df, totals, **kw: v.plot_missing_values(df, **kw),
     "plot_histograms": lambda v, df, totals, **kw: v.plot_histograms(df, **kw),
     "plot_correlation_map": lambda v, df, totals, **kw: v.plot_correlation_map(df, **kw),
@@ -458,6 +469,12 @@ def test_missing_values_says_when_there_are_none(totals):
     lambda v, df: v.plot_sunburst(df, ["half", "grop"]),
     lambda v, df: v.plot_raincloud(df, "grop", "a"),
     lambda v, df: v.plot_scatter_density(df, "grop", "a"),
+    lambda v, df: v.plot_top_words(df, "grop"),
+    lambda v, df: v.plot_word_comparison(df, "text", "grop"),
+    lambda v, df: v.plot_word_pairs(df, "grop"),
+    lambda v, df: v.plot_word_spread(df, "grop"),
+    lambda v, df: v.plot_word_cloud(df, "grop"),
+    lambda v, df: v.plot_embeddings(df, df[["a", "b"]], color_col="grop"),
 ])
 def test_misspelled_column_is_named_with_a_suggestion(call, df):
     with pytest.raises(KeyError, match="no column 'grop'. Did you mean 'group'.*Columns: a, b"):
@@ -560,3 +577,251 @@ def test_exploration_shows_every_chart(messy, monkeypatch):
     assert not shown
     charts._ipython_display_()
     assert len(shown) == len(charts)
+
+
+def words_of(*texts, **options):
+    return dict(WordCounts(pd.Series(texts, name="t"), **options).in_rows())
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Peace and security. Now!", [["peace", "and", "security"], ["now"]]),
+    ("Mag-order na, araw-araw", [["mag-order", "na"], ["araw-araw"]]),
+    ("It’s the store's <br />caf\u00e9 &amp; bar", [["it", "the", "store"], ["caf\u00e9", "bar"]]),
+    ("see https://x.com/a me@x.com @user #sale", [["see"], ["sale"]]),
+])
+def test_split_phrases(text, expected):
+    assert [part for part in split_phrases(text) if part] == expected
+
+
+def test_common_english_and_filipino_words_are_left_out():
+    assert words_of("Ang ganda ng product, and it is so sulit po! 2 days lang") == {
+        "ganda": 1, "product": 1, "sulit": 1, "days": 1
+    }
+
+
+def test_phrases_are_adjacent_in_the_text():
+    assert words_of("peace and security", ngram=2) == {}
+    assert words_of("peace and security", ngram=3) == {"peace and security": 1}
+    assert words_of("late. Delivery was fast", ngram=2) == {}
+
+
+def test_negations_only_start_phrases():
+    assert words_of("hindi masarap") == {"masarap": 1}
+    assert words_of("hindi masarap, it is not", ngram=2) == {"hindi masarap": 1}
+
+
+def test_extra_stopwords_apply_to_words_and_phrases():
+    assert words_of("Good food", stopwords=["GOOD"]) == {"food": 1}
+    assert words_of("good food, fast service", ngram=2, stopwords="good food") == {"fast service": 1}
+
+
+def test_stopword_lists_are_clean():
+    for words in (ENGLISH, FILIPINO, NEGATIONS):
+        assert all(word == word.lower().strip() for word in words)
+    assert not NEGATIONS & (ENGLISH | FILIPINO)
+
+
+def test_top_words_counts_rows_not_uses():
+    data = pd.DataFrame({"t": ["scam scam scam", "scam", "good", "good", "good food", None, "!!"]})
+    fig = Visualizer().plot_top_words(data, "t")
+    assert list(fig.layout.yaxis.ticktext) == ["good", "scam"]
+    assert list(fig.data[0].x) == [3 / 5, 2 / 5]
+    assert fig.data[0].customdata[1][1] == "In 2 of 5 rows<br>Used 4 times"
+
+
+@pytest.fixture
+def opinions():
+    return pd.DataFrame({
+        "t": ["fast delivery"] * 30 + ["late delivery"] * 30 + ["fast"] * 3 + ["refund"] * 30,
+        "g": ["happy"] * 30 + ["sad"] * 33 + ["other"] * 30,
+    }).set_index(pd.Index([0] * 93))
+
+
+def test_word_comparison_puts_each_word_on_its_side(opinions):
+    fig = Visualizer().plot_word_comparison(opinions, "t", "g", groups=("sad", "happy"))
+    left, right = fig.data
+    assert (left.name, right.name) == ("More in sad", "More in happy")
+    assert [row[0] for row in left.customdata] == ["late"]
+    assert [row[0] for row in right.customdata] == ["fast"]
+    assert left.x[0] == pytest.approx(-30 / 33)
+    assert right.x[0] == pytest.approx(1 - 3 / 33)
+    assert list(fig.layout.yaxis.ticktext) == ["late", "fast"]
+
+
+def test_word_comparison_ignores_chance(opinions):
+    data = opinions.assign(g=["a", "b", "a"] * 31)
+    fig = Visualizer().plot_word_comparison(data, "t", "g")
+    assert "No clear differences" in [a.text for a in fig.layout.annotations]
+
+
+@pytest.mark.parametrize("groups, message", [
+    (None, "Choose two groups of 'g'"),
+    (("sad", "sad"), "Choose two groups"),
+    (("sad", "angry"), "no group 'angry'. Groups: happy, other, sad"),
+])
+def test_word_comparison_needs_two_known_groups(groups, message, opinions):
+    with pytest.raises(ValueError, match=message):
+        Visualizer().plot_word_comparison(opinions, "t", "g", groups=groups)
+
+
+def test_word_pairs_show_share_of_rows_with_both():
+    data = pd.DataFrame({"t": ["ink paper", "ink paper", "paper", "chair desk", "desk chair"]})
+    cells = Visualizer().plot_word_pairs(data, "t").data[0]
+    share = {(a, b): cells.z[i][j] for i, a in enumerate(cells.y) for j, b in enumerate(cells.x)}
+    assert share["ink", "paper"] == share["paper", "ink"] == pytest.approx(2 / 3)
+    assert share["chair", "desk"] == 1
+    assert share["ink", "desk"] == 0
+    assert np.isnan(share["ink", "ink"])
+    assert {frozenset(cells.x[:2]), frozenset(cells.x[2:])} == {frozenset(["ink", "paper"]), frozenset(["chair", "desk"])}
+
+
+def test_group_related_keeps_every_item():
+    similarity = np.array([[1, 0, .9, 0], [0, 1, 0, .8], [.9, 0, 1, .1], [0, .8, .1, 1]])
+    assert group_related(similarity) in ([0, 2, 3, 1], [1, 3, 2, 0])
+
+
+def test_word_spread_finds_words_repeated_in_few_rows():
+    data = pd.DataFrame({"t": ["alpha beta gamma delta"] * 40 + ["scam " * 40]})
+    _, spread, repeated = Visualizer().plot_word_spread(data, "t").data
+    assert [row[0] for row in spread.customdata] == ["alpha", "beta", "delta", "gamma"]
+    assert [row[0] for row in repeated.customdata] == ["scam"]
+    assert (repeated.x[0], repeated.y[0]) == (40, 1)
+
+
+def test_expected_rows_never_exceed_rows_or_uses():
+    words = WordCounts(pd.Series(["a few words here", "one", "two words"]))
+    expected = words.expected_rows([1, 10, 1000])
+    assert (expected <= [1, 3, 3]).all()
+    assert expected[-1] == pytest.approx(3)
+
+
+def test_labels_do_not_overlap():
+    assert place_labels([0, 5, 200], [0, 0, 0], ["word", "near", "far"]) == ["top center", None, "top center"]
+
+
+@pytest.mark.parametrize("call, message", [
+    (lambda v, d: v.plot_top_words(d, "t", ngram=0), "ngram must be"),
+    (lambda v, d: v.plot_top_words(d, "t"), "no word in 't' is used in more than one row"),
+    (lambda v, d: v.plot_word_spread(d, "t", ngram=2), "no phrase is used 5 times"),
+    (lambda v, d: v.plot_word_pairs(d.assign(t="ulam"), "t"), "at least 2 words"),
+    (lambda v, d: v.plot_top_words(d.assign(t="?!"), "t"), "'t' has no words"),
+])
+def test_text_without_enough_words_raises_clear_error(call, message):
+    with pytest.raises(ValueError, match=message):
+        call(Visualizer(), pd.DataFrame({"t": ["kape", "tsaa"]}))
+
+
+def test_explore_shows_words_of_text_columns():
+    data = pd.DataFrame({
+        "review": [f"Order {i} came with a broken box again" for i in range(40)],
+        "name": [f"Juan {i}" for i in range(40)],
+        "essay": [" ".join(f"word{i}x{j}" for j in range(20)) for i in range(40)],
+    })
+    charts = Visualizer().explore(data)
+    assert list(charts) == ["top_words_review"]
+    assert "review" in charts["top_words_review"].layout.title.text
+    assert set(charts.skipped) == {"name", "essay"}
+
+
+def test_labels_stay_inside_and_off_other_points():
+    assert place_labels([5, 200, 395], [0, 0, 0], ["left edge", "middle", "right edge"], width=400) == [None, "top center", None]
+    assert place_labels([100, 100], [0, 12], ["word", "near"], avoid_points=True) == [None, "top center"]
+    sides = ("middle right", "middle left")
+    assert place_labels([5, 395], [0, 0], ["left edge", "right edge"], width=400, positions=sides) == list(sides)
+
+
+def test_find_themes_stops_at_the_threshold():
+    similarity = np.array([[1, .9, 0, 0], [.9, 1, 0, .1], [0, 0, 1, .2], [0, .1, .2, 1]])
+    assert sorted(map(sorted, find_themes(similarity, 0.5))) == [[0, 1], [2], [3]]
+    assert sorted(map(sorted, find_themes(similarity, 0.15))) == [[0, 1], [2, 3]]
+
+
+def test_islands_keep_words_apart():
+    groups, labels = [[0, 1, 2], [3, 4], [5]], ["delivery", "fast", "box", "paper", "ink", "seller"]
+    _, boxes = layout_islands(groups, labels, [60, 30, 20, 50, 20, 40], aspect=1.6, gap=30)
+    island = {word: i for i, group in enumerate(groups) for word in group}
+    for a in range(6):
+        for b in range(a):
+            gap = 0 if island[a] == island[b] else 30
+            apart_x = max(boxes[a][0] - boxes[b][1], boxes[b][0] - boxes[a][1])
+            apart_y = max(boxes[a][2] - boxes[b][3], boxes[b][2] - boxes[a][3])
+            assert max(apart_x, apart_y) >= gap - 1e-6
+
+
+def test_word_cloud_puts_related_words_on_one_island():
+    data = pd.DataFrame({"t": ["ink paper"] * 20 + ["chair desk"] * 15 + ["refund"] * 10})
+    viz = Visualizer(width=900, height=500)
+    fig = viz.plot_word_cloud(data, "t")
+    assert [list(trace.text) for trace in fig.data] == [["ink", "paper"], ["chair", "desk"], ["refund"]]
+    assert fig.data[2].name == "Other words"
+    assert fig.data[0].textfont.size[0] > fig.data[1].textfont.size[0] > fig.data[2].textfont.size[0]
+    for trace in fig.data:
+        assert all(0 < x < fig.layout.xaxis.range[1] for x in trace.x)
+        assert all(0 < y < fig.layout.yaxis.range[1] for y in trace.y)
+    assert fig.to_json() == viz.plot_word_cloud(data, "t").to_json()
+
+
+def test_word_cloud_makes_room_for_a_long_footer():
+    data = pd.DataFrame({"t": ["ink paper", "ink paper"]})
+    fig = Visualizer(width=500, height=400).plot_word_cloud(data, "t", footer="Source " * 80)
+    assert fig.layout.margin.b > 110
+    assert fig.layout.yaxis.range[1] == 400 - fig.layout.margin.t - fig.layout.margin.b
+
+
+def test_word_cloud_accepts_named_colors_and_words_in_every_row():
+    fig = Visualizer(color="teal").plot_word_cloud(pd.DataFrame({"t": ["ulam", "ulam"]}), "t", footer="F")
+    assert list(fig.data[0].text) == ["ulam"]
+
+
+@pytest.mark.parametrize("shape", [(50, 4), (6, 40)])
+def test_reduce_to_plane_matches_svd(shape):
+    vectors = np.random.default_rng(0).normal(size=shape)
+    points, kept = reduce_to_plane(vectors)
+    centered = vectors - vectors.mean(axis=0)
+    u, s, _ = np.linalg.svd(centered, full_matrices=False)
+    np.testing.assert_allclose(np.abs(points), np.abs(u[:, :2] * s[:2]), atol=1e-8)
+    assert kept == pytest.approx((s[:2] ** 2).sum() / (s ** 2).sum())
+
+
+def test_embeddings_keep_rows_with_their_group_and_scale():
+    data = pd.DataFrame({"t": ["<b>one", "two", "three", None], "g": ["x", "x", "y", None], "v": [[0, 0], [1, 0], [0, 2], [3, 3]]})
+    fig = Visualizer().plot_embeddings(data, "v", "t", "g")
+    assert {t.name: list(zip(t.x, t.y)) for t in fig.data} == {"x": [(0, 0), (1, 0)], "y": [(0, 2)], "No value": [(3, 3)]}
+    assert "&lt;b&gt;one" in fig.data[0].customdata[0][0]
+    assert fig.layout.yaxis.scaleanchor == "x"  # Distances are the same in both directions
+
+
+def test_embeddings_color_by_number(df):
+    fig = Visualizer().plot_embeddings(df, df[["a", "b"]], color_col="small_int")
+    assert list(fig.data[0].marker.color) == list(range(20))
+
+
+def test_embeddings_tsne_separates_groups():
+    pytest.importorskip("sklearn")
+    vectors = np.random.default_rng(0).normal(size=(40, 8)) + np.repeat([[0], [20]], 20, axis=0)
+    x, y = (np.array(Visualizer().plot_embeddings(pd.DataFrame({"i": range(40)}), vectors, method="tsne").data[0][k]) for k in "xy")
+    points = np.column_stack([x, y])
+    distance = np.linalg.norm(points[:, None] - points, axis=2)
+    assert distance[:20, :20].max() < distance[:20, 20:].min()
+
+
+def test_embeddings_tsne_says_what_to_install(df, monkeypatch):
+    monkeypatch.setitem(__import__("sys").modules, "sklearn.manifold", None)
+    with pytest.raises(ImportError, match="pip install scikit-learn"):
+        Visualizer().plot_embeddings(df, df[["a", "b", "small_int"]], method="tsne")
+
+
+@pytest.mark.parametrize("vectors, options, message", [
+    (np.ones((3, 4)), {}, "one vector per row, found 3 for 20"),
+    (np.ones((20, 1)), {}, "at least 2 numbers"),
+    (np.full((20, 3), np.nan), {}, "missing or infinite"),
+    ([[1, 2]] * 19 + [[1]], {}, "same length"),
+    (np.ones((20, 3)), {"method": "umap"}, "must be 'pca' or 'tsne'"),
+])
+def test_unusable_vectors_raise_clear_error(vectors, options, message, df):
+    with pytest.raises(ValueError, match=message):
+        Visualizer().plot_embeddings(df, vectors, **options)
+
+
+def test_identical_vectors_still_make_a_map(df):
+    assert len(Visualizer().plot_embeddings(df, np.ones((20, 5))).data[0].x) == 20

@@ -12,6 +12,8 @@ MAX_BARS = 15
 MAX_GROUPS = 8          # Most categories in one raincloud
 MAX_POINTS = 5000       # Most points in one raincloud, which draws each of them
 LONG_TEXT = 60          # Characters
+SENTENCE = 5            # Words in a text that is not a name or code
+MAX_TEXTS = 20_000      # Most rows to count words in
 MIN_EXPLAINED = 0.1     # Share of variation a relationship must explain to be shown
 
 ID_NAME = re.compile(r"(^|[\W_])(id|ID|Id)$|[a-z]I[dD]$")
@@ -83,7 +85,7 @@ class Exploration(dict):
 
 
 def _sort_column(name: str, values: pd.Series) -> tuple:
-    """Return the kind of a column, "number", "category" or "skip", and why it is skipped."""
+    """Return the kind of a column, "number", "category", "text" or "skip", and why it is skipped."""
     present = values.dropna()
     if present.empty:
         return "skip", "has no values"
@@ -105,10 +107,13 @@ def _sort_column(name: str, values: pd.Series) -> tuple:
             if ID_NAME.search(name) or numbers_rows:
                 return "skip", "looks like an ID"
         return ("category" if unique == 2 else "number"), None
+    texts = present.astype(str)
+    if texts.str.len().median() > LONG_TEXT:
+        return "text", None
     if unique > len(present) / 2:
+        if texts.str.count(r"\S+").median() >= SENTENCE:
+            return "text", None
         return "skip", "has a different value in most rows"
-    if present.astype(str).str.len().median() > LONG_TEXT:
-        return "skip", "holds long text"
     return "category", None
 
 
@@ -154,7 +159,7 @@ def explore(viz, df: pd.DataFrame, footer: str = None, max_bar_charts: int = 8) 
     if repeated:
         raise ValueError(f"Column names must be unique, repeated: {repeated}")
 
-    kinds, skipped = {"number": [], "category": []}, {}
+    kinds, skipped = {"number": [], "category": [], "text": []}, {}
     for column in data:
         kind, reason = _sort_column(column, data[column])
         if kind == "skip":
@@ -199,6 +204,25 @@ def explore(viz, df: pd.DataFrame, footer: str = None, max_bar_charts: int = 8) 
         )
         fig.update_yaxes(type="category")  # Labels such as "1" are not numbers
         figures[f"hbar_{column}"] = fig
+
+    for column in kinds["text"]:
+        texts = data[[column]].dropna()
+        sampled = len(texts) > MAX_TEXTS
+        if sampled:
+            texts = texts.sample(MAX_TEXTS, random_state=0)
+        try:
+            fig = viz.plot_top_words(
+                texts,
+                column,
+                title=f"Which words come up the most in {column}?",
+                subtitle=f"Share of a random sample of {MAX_TEXTS:,} rows that use each word" if sampled else None,
+                footer=footer,
+                top_n=MAX_BARS,
+            )
+        except ValueError:
+            skipped[column] = "has no words that are used in more than one row"
+        else:
+            figures[f"top_words_{column}"] = fig
 
     if numbers.shape[1] >= 2:
         figures["correlation_map"] = viz.plot_correlation_map(numbers, footer=footer)
