@@ -1,10 +1,12 @@
+.. _examples:
+
 Examples
 ========
 
 This page contains comprehensive examples for each plot type available in Exploralytics.
 
 Setting Up Example Data
-----------------------
+-----------------------
 
 First, let's create some sample data to use in our examples::
 
@@ -30,10 +32,10 @@ First, let's create some sample data to use in our examples::
     df_categories = pd.DataFrame(categories)
 
 1. Histogram Plots
-----------------
+------------------
 
 Single Column Histogram
-~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Create a histogram for a single column::
 
@@ -47,7 +49,7 @@ Create a histogram for a single column::
     )
 
 Multiple Column Histograms
-~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Create histograms for multiple columns in a grid::
 
@@ -60,7 +62,7 @@ Create histograms for multiple columns in a grid::
     )
 
 2. Correlation Matrix
--------------------
+---------------------
 
 Create a correlation heatmap::
 
@@ -78,7 +80,7 @@ Customization options:
 * Automatic handling of upper triangle
 
 3. Correlation with Target
-------------------------
+--------------------------
 
 Analyze feature correlations with a target variable::
 
@@ -97,10 +99,10 @@ Features:
 * Interactive tooltips
 
 4. Horizontal Bar Plot
---------------------
+----------------------
 
 Simple Category Distribution
-~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Create a simple horizontal bar plot::
 
@@ -112,7 +114,7 @@ Create a simple horizontal bar plot::
     )
 
 Advanced Bar Plot
-~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~
 
 Create a bar plot with highlighting and reference line::
 
@@ -129,10 +131,10 @@ Create a bar plot with highlighting and reference line::
     )
 
 5. Dot Plot
-----------
+-----------
 
 Basic Dot Plot
-~~~~~~~~~~~~
+~~~~~~~~~~~~~~
 
 Create a simple dot plot::
 
@@ -145,7 +147,7 @@ Create a simple dot plot::
     )
 
 Advanced Dot Plot
-~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~
 
 Create a dot plot with reference line and highlighting::
 
@@ -160,11 +162,167 @@ Create a dot plot with reference line and highlighting::
         highlight_low_n=(1, '#FF9999')      # Highlight bottom 1
     )
 
+6. More Chart Types
+-------------------
+
+The examples in this section use order data::
+
+    rng = np.random.default_rng(42)
+    sub_categories = {
+        'Phones': 'Technology', 'Copiers': 'Technology',
+        'Chairs': 'Furniture', 'Tables': 'Furniture',
+        'Paper': 'Office Supplies', 'Binders': 'Office Supplies', 'Storage': 'Office Supplies',
+    }
+    orders = pd.DataFrame({
+        'order_date': pd.Timestamp('2023-01-01') + pd.to_timedelta(rng.integers(0, 730, 2000), unit='D'),
+        'ship_mode': rng.choice(['Same Day', 'First Class', 'Standard Class'], 2000),
+        'segment': rng.choice(['Consumer', 'Corporate'], 2000),
+        'sub_category': rng.choice(list(sub_categories), 2000),
+        'sales': rng.gamma(2, 100, 2000),
+    })
+    orders['category'] = orders['sub_category'].map(sub_categories)
+    orders['year'] = orders['order_date'].dt.year
+    orders['profit'] = orders['sales'] * rng.normal(0.15, 0.1, 2000)
+    orders['days_to_ship'] = orders['ship_mode'].map(
+        {'Same Day': 0.5, 'First Class': 2, 'Standard Class': 5}
+    ) * rng.gamma(8, 1 / 8, 2000)
+
+    yearly_sales = orders.pivot_table(index='category', columns='year', values='sales', aggfunc='sum')
+    yearly_sales.columns = yearly_sales.columns.astype(str)
+    yearly_sales = yearly_sales.reset_index()
+
+    sensitivity = pd.DataFrame({
+        'driver': ['Discount', 'Shipping cost', 'Order volume'],
+        'low': [131000, 108000, 82000],
+        'high': [64000, 93000, 119000],
+    })
+
+Split Violin
+~~~~~~~~~~~~
+
+Compares the distributions of two groups back to back. Needs exactly two groups::
+
+    viz.plot_split_violin(
+        orders,
+        x_col='ship_mode',
+        y_col='days_to_ship',
+        split_col='segment',
+        order=['Same Day', 'First Class', 'Standard Class']
+    )
+
+Raincloud
+~~~~~~~~~
+
+Shows the shape, a box plot and every data point of each category::
+
+    viz.plot_raincloud(
+        orders,
+        x_col='ship_mode',
+        y_col='days_to_ship'
+    )
+
+Waffle
+~~~~~~
+
+Shows each category as a share of 100 squares. Best with five categories or fewer::
+
+    viz.plot_waffle(
+        orders,
+        x_col='category',
+        y_col='sales'
+    )
+
+Sunburst
+~~~~~~~~
+
+Shows a hierarchy as rings, from the center outwards::
+
+    viz.plot_sunburst(
+        orders,
+        path_cols=['category', 'sub_category'],
+        value_col='sales'
+    )
+
+Treemap Bar
+~~~~~~~~~~~
+
+Shows the total per bar, the share of each category and the mix inside it::
+
+    viz.plot_treemap_bar(
+        orders,
+        bar_col='year',
+        category_col='category',
+        tile_col='sub_category',
+        value_col='sales'
+    )
+
+Stream
+~~~~~~
+
+Shows how category totals rise and fall over time. Hover to read exact values::
+
+    viz.plot_stream(
+        orders,
+        date_col='order_date',
+        category_col='category',
+        value_col='sales',
+        freq='MS'
+    )
+
+Heatmap with Totals
+~~~~~~~~~~~~~~~~~~~
+
+Adds column and row totals to a heatmap. Counts rows unless ``value_col`` is given::
+
+    viz.plot_heatmap_with_totals(
+        orders,
+        x_col='ship_mode',
+        y_col='category'
+    )
+
+Scatter with Density
+~~~~~~~~~~~~~~~~~~~~
+
+Puts points over hexagons shaded by count, for data with too many points to tell apart::
+
+    viz.plot_scatter_density(
+        orders,
+        x_col='sales',
+        y_col='profit',
+        num_hexes=40,
+        point_opacity=0.3
+    )
+
+Dumbbell
+~~~~~~~~
+
+Connects a start and an end value per category, sorted by change. Needs one row per category::
+
+    viz.plot_dumbbell(
+        yearly_sales,
+        x_col='category',
+        start_col='2023',
+        end_col='2024'
+    )
+
+Tornado
+~~~~~~~
+
+Shows how far each driver moves an outcome from its baseline, biggest swing at the top::
+
+    viz.plot_tornado(
+        sensitivity,
+        x_col='driver',
+        low_col='low',
+        high_col='high',
+        baseline=100000
+    )
+
 Real-World Examples
------------------
+-------------------
 
 Sales Analysis
-~~~~~~~~~~~~
+~~~~~~~~~~~~~~
 
 Here's a complete example analyzing sales data::
 
@@ -198,7 +356,7 @@ Here's a complete example analyzing sales data::
     )
 
 Customer Analysis
-~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~
 
 Example of customer data analysis::
 

@@ -9,7 +9,7 @@ Quick Start:
     
     viz = Visualizer()
     viz.plot_histograms(df, title='My Analysis')
-    viz.plot_correlation(df)
+    viz.plot_correlation_map(df)
 
 Main features:
 - Simple interface for common data visualizations

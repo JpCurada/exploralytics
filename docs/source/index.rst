@@ -1,5 +1,5 @@
 Welcome to Exploralytics's documentation!
-====================================
+=========================================
 
 **Exploralytics** is a powerful data visualization library built on top of Plotly, designed to create beautiful, interactive visualizations with minimal code. It provides a consistent API and styling across different types of plots while maintaining full customization capabilities.
 
@@ -23,9 +23,13 @@ Features
     * Feature correlation analysis
     * Horizontal bar plots
     * Dot plots with reference lines
+    * Split violins, rainclouds and scatter plots with a density layer
+    * Waffle charts, sunbursts and treemap bars
+    * Stream plots and heatmaps with totals
+    * Dumbbell and tornado charts
 
 Getting Started
---------------
+---------------
 
 To get started with Exploralytics, check out the following sections:
 
@@ -35,10 +39,12 @@ To get started with Exploralytics, check out the following sections:
 
    installation
    usage
+   visualization
    examples
+   api
 
 Quick Example
-------------
+-------------
 
 Here's a quick example of using Exploralytics::
 
@@ -57,7 +63,7 @@ Here's a quick example of using Exploralytics::
     )
 
 Contributing
------------
+------------
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 

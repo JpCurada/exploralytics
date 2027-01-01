@@ -19,6 +19,11 @@ Create sophisticated data visualizations with minimal code. Key features include
 - **Bar Charts**: 
   - Horizontal bar plots with customizable highlighting
   - Dot plots with connecting lines
+  - Dumbbell charts for change between two values
+  - Tornado charts for sensitivity analysis
+- **Distributions**: Split violins, rainclouds, and scatter plots with a hexagon density layer
+- **Part to Whole**: Waffle charts, sunbursts, and bars filled with treemap tiles
+- **Patterns and Trends**: Stream plots, and heatmaps with row and column totals
 - **Consistent Styling**: Unified look across all visualizations
 - **Customization Options**: Colors, dimensions, templates, and more
 
@@ -122,7 +127,7 @@ viz = Visualizer(
 
 ## Dependencies
 - pandas >= 1.3.0
-- plotly >= 5.0.0
+- plotly >= 5.23.0
 - numpy >= 1.20.0
 
 ## Development

@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 1.0.1 - Not yet released
 - Made sure that `plot_correlation_map` and `plot_correlation_with_target` will only accept numerical columns
 
-## [1.0.1] - 2024-01-10
+### Added
+- New visualization methods: `plot_split_violin()`, `plot_raincloud()`, `plot_waffle()`, `plot_sunburst()`, `plot_treemap_bar()`, `plot_stream()`, `plot_heatmap_with_totals()`, `plot_scatter_density()`, `plot_dumbbell()` and `plot_tornado()`
+- `font_family` parameter for `add_footer()`
+
+### Fixed
+- `footer` no longer raises a `TypeError` in every plot method
+- `plot_histograms(specific_cols=...)` and the correlation plots accept every numerical type, such as `int32`
+- `plot_correlation_map` works with current versions of Plotly, which removed the function it used. Cell values are now part of the heatmap instead of layout annotations
+- The minimum Plotly version is now 5.23.0. Earlier versions were allowed but crashed
+- `highlight_low_n=(0, color)` no longer breaks the bar colors
+- `texts_font_style` applies to all text, including titles, legends and value labels
+- `plot_dot` and `plot_correlation_with_target` no longer cut off value labels at the edge of the plot
+- The demo in `main.py` and several documentation examples called methods that do not exist
+- Footers now wrap to the width of the figure, and sit inside it instead of below its visible area. `add_footer()` takes `y_offset=None` by default and widens the bottom margin
+
+## [1.0.1] - 2025-01-10
 
 ### Changed
 - Reorganized package structure to use src layout

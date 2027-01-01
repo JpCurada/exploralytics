@@ -1,8 +1,8 @@
 Installation Guide
-================
+==================
 
 Requirements
------------
+------------
 exploralytics requires:
 
 * Python >= 3.9
@@ -11,7 +11,7 @@ exploralytics requires:
 * numpy >= 1.20.0
 
 Installation
------------
+------------
 
 Via pip
 ^^^^^^^
@@ -23,7 +23,7 @@ The recommended way to install exploralytics is via pip:
    pip install exploralytics
 
 From Source
-^^^^^^^^^^
+^^^^^^^^^^^
 
 You can also install directly from the source code:
 

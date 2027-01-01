@@ -1,8 +1,8 @@
 API Reference
-===========
+=============
 
 Visualizer
----------
+----------
 
 .. autoclass:: exploralytics.Visualizer
    :members:
@@ -10,7 +10,7 @@ Visualizer
    :show-inheritance:
 
 Utility Functions
---------------
+-----------------
 
 .. automodule:: exploralytics.visualize.utils
    :members:

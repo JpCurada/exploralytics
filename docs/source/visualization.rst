@@ -1,19 +1,19 @@
 Visualization Types
-================
+===================
 
 This page details all available visualization types in exploralytics.
 
 Histograms
----------
+----------
 
 Single Histogram
-^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^
 
 .. code-block:: python
 
-   viz.plot_histogram(
+   viz.plot_histograms(
        df,
-       x_col='column_name',
+       specific_cols=['column_name'],
        title='Distribution',
        subtitle='Optional subtitle',
        show_mean=True,
@@ -21,7 +21,7 @@ Single Histogram
    )
 
 Multiple Histograms
-^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: python
 
@@ -33,25 +33,25 @@ Multiple Histograms
    )
 
 Bar Plots
---------
+---------
 
 Basic Bar Plot
-^^^^^^^^^^^
+^^^^^^^^^^^^^^
 
 .. code-block:: python
 
-   viz.plot_bar(
+   viz.plot_hbar(
        df,
        x_col='category',
        y_col='values'
    )
 
 Highlighted Bar Plot
-^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: python
 
-   viz.plot_bar(
+   viz.plot_hbar(
        df,
        x_col='category',
        y_col='values',
@@ -60,10 +60,10 @@ Highlighted Bar Plot
    )
 
 Correlation Analysis
------------------
+--------------------
 
 Target Correlation
-^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^
 
 .. code-block:: python
 
@@ -73,8 +73,161 @@ Target Correlation
        title='Correlation Analysis'
    )
 
+Distributions
+-------------
+
+Split Violin
+^^^^^^^^^^^^
+
+Compares the distributions of two groups back to back. Needs exactly two groups.
+
+.. code-block:: python
+
+   viz.plot_split_violin(
+       orders,
+       x_col='ship_mode',
+       y_col='days_to_ship',
+       split_col='segment',
+       order=['Same Day', 'First Class', 'Standard Class']
+   )
+
+Raincloud
+^^^^^^^^^
+
+Shows the shape, a box plot and every data point of each category.
+
+.. code-block:: python
+
+   viz.plot_raincloud(
+       orders,
+       x_col='ship_mode',
+       y_col='days_to_ship'
+   )
+
+Part to Whole
+-------------
+
+Waffle
+^^^^^^
+
+Shows each category as a share of 100 squares. Best with five categories or fewer.
+
+.. code-block:: python
+
+   viz.plot_waffle(
+       orders,
+       x_col='category',
+       y_col='sales'
+   )
+
+Sunburst
+^^^^^^^^
+
+Shows a hierarchy as rings, from the center outwards.
+
+.. code-block:: python
+
+   viz.plot_sunburst(
+       orders,
+       path_cols=['category', 'sub_category'],
+       value_col='sales'
+   )
+
+Treemap Bar
+^^^^^^^^^^^
+
+Shows the total per bar, the share of each category and the mix inside it.
+
+.. code-block:: python
+
+   viz.plot_treemap_bar(
+       orders,
+       bar_col='year',
+       category_col='category',
+       tile_col='sub_category',
+       value_col='sales'
+   )
+
+Patterns and Trends
+-------------------
+
+Stream
+^^^^^^
+
+Shows how category totals rise and fall over time. Hover to read exact values.
+
+.. code-block:: python
+
+   viz.plot_stream(
+       orders,
+       date_col='order_date',
+       category_col='category',
+       value_col='sales',
+       freq='MS'
+   )
+
+Heatmap with Totals
+^^^^^^^^^^^^^^^^^^^
+
+Adds column and row totals to a heatmap. Counts rows unless ``value_col`` is given.
+
+.. code-block:: python
+
+   viz.plot_heatmap_with_totals(
+       orders,
+       x_col='ship_mode',
+       y_col='category'
+   )
+
+Scatter with Density
+^^^^^^^^^^^^^^^^^^^^
+
+Puts points over hexagons shaded by count, for data with too many points to tell apart.
+
+.. code-block:: python
+
+   viz.plot_scatter_density(
+       orders,
+       x_col='sales',
+       y_col='profit',
+       num_hexes=40,
+       point_opacity=0.3
+   )
+
+Comparing Two Values
+--------------------
+
+Dumbbell
+^^^^^^^^
+
+Connects a start and an end value per category, sorted by change. Needs one row per category.
+
+.. code-block:: python
+
+   viz.plot_dumbbell(
+       yearly_sales,
+       x_col='category',
+       start_col='2023',
+       end_col='2024'
+   )
+
+Tornado
+^^^^^^^
+
+Shows how far each driver moves an outcome from its baseline, biggest swing at the top.
+
+.. code-block:: python
+
+   viz.plot_tornado(
+       sensitivity,
+       x_col='driver',
+       low_col='low',
+       high_col='high',
+       baseline=100000
+   )
+
 Customization
------------
+-------------
 
 All plots can be customized using the Visualizer initialization parameters:
 
