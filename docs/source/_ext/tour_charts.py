@@ -9,7 +9,6 @@
 """
 import ast
 import functools
-import inspect
 import json
 import re
 from html import escape
@@ -22,7 +21,8 @@ from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
 
 from exploralytics import Visualizer
-from tour import SIZE, SIZES, draw_charts, read_cells, read_charts
+from make_ai_files import write_llms_files
+from tour import SIZE, SIZES, draw_charts, read_cells, read_charts, read_parameters
 
 CHARTS = read_charts()
 LABELS = {
@@ -129,20 +129,6 @@ def example_data(name):
     return data, roles, len(arguments["df"])
 
 
-def parameter_rows(method):
-    """Return the name, default and description of each parameter, from the code and its docstring."""
-    section = inspect.getdoc(method).split("Parameters\n----------\n")[1].split("\n\nReturns\n")[0]
-    described = {}
-    for names, text in re.findall(r"^(\w+(?:, \w+)*) : .*\n((?:    .*\n?)+)", section, re.M):
-        text = re.sub(r"\s*\(default: [^)]*\)", "", " ".join(text.split()))
-        described.update(dict.fromkeys(names.split(", "), text))
-    parameters = list(inspect.signature(method).parameters.values())[1:]
-    unknown = set(described) ^ {parameter.name for parameter in parameters}
-    if unknown:
-        raise ExtensionError(f"The docstring of {method.__name__} does not match its parameters: {unknown}")
-    return [(p.name, "" if p.default is p.empty else repr(p.default), described[p.name]) for p in parameters]
-
-
 class ChartDirective(SphinxDirective):
     required_arguments = 1
 
@@ -183,7 +169,7 @@ class Chart(ChartDirective):
             [[[nodes.Text(text)] for text in ("Parameter", "Default", "What it does")]],
             [
                 [[code(parameter)], [code(default)] if default else [nodes.Text("Required")], [nodes.Text(text)]]
-                for parameter, default, text in parameter_rows(getattr(Visualizer, f"plot_{name}"))
+                for parameter, default, _, text in read_parameters(getattr(Visualizer, f"plot_{name}"))
             ],
             ["parameter-table"],
         )
@@ -289,6 +275,12 @@ def write_figures(app, error):
         (folder / f"{name}.js").write_text(figure + fig.to_json() + ";\n", encoding="utf-8")
 
 
+def write_ai_files(app, error):
+    """Save what AI assistants read. Read the Docs serves llms.txt from the root of the site."""
+    if not error and app.builder.format == "html":
+        write_llms_files(Path(app.outdir), app.config.html_baseurl)
+
+
 def setup(app):
     app.add_node(chart_html, html=(visit_chart_html, None), **{
         builder: (skip_node, None) for builder in ("latex", "text", "man", "texinfo")
@@ -300,4 +292,5 @@ def setup(app):
     app.add_directive("tour-code", TourCode)
     app.connect("env-before-read-docs", find_pages)
     app.connect("build-finished", write_figures)
+    app.connect("build-finished", write_ai_files)
     return {"version": "1", "parallel_read_safe": True, "parallel_write_safe": True}

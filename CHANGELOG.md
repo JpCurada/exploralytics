@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A skill that teaches coding agents, such as Claude Code and Codex, to use the charts: `npx skills add JpCurada/exploralytics`. The documentation has an [`llms.txt`](https://exploralytics.readthedocs.io/llms.txt) for other assistants
+- `help(exploralytics)` tells which chart answers which question, and how to shape the data
+
 ### Fixed
 - Labels of `plot_word_spread()` no longer cover other points or the line, and more words have room for one
 - The documentation of `plot_histograms()`, `plot_correlation_map()` and `plot_correlation_with_target()` says which data raises an error

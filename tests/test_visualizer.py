@@ -178,6 +178,21 @@ def test_every_chart_is_documented():
     assert charts <= set(re.findall(r"`(plot_\w+)`", readme))
 
 
+def test_coding_agents_get_the_current_reference(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "docs"))
+    skill = ROOT / "skills" / "exploralytics"
+    reference = importlib.import_module("make_ai_files").make_reference()
+    written = {path.name: path.read_text(encoding="utf-8") for path in (skill / "references").iterdir()}
+    assert reference == written, "Run `python docs/make_ai_files.py`"
+    charts = {name for name in dir(Visualizer) if name.startswith("plot_")}
+    assert charts == {name for text in written.values() for name in re.findall(r"^## (plot_\w+)", text, re.M)}
+    guide = (skill / "SKILL.md").read_text(encoding="utf-8")
+    assert charts == set(re.findall(r"`(plot_\w+)`", guide))
+    assert charts == set(re.findall(r"plot_\w+", exploralytics.__doc__))
+    assert set(written) == set(re.findall(r"\(references/(\S+?)\)", guide))
+    assert all(text.count("```") % 2 == 0 for text in written.values())
+
+
 def test_examples_need_only_the_sample_data(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "docs"))
     monkeypatch.setattr(go.Figure, "show", lambda fig: None)

@@ -160,6 +160,16 @@ All charts take a `title`, a `subtitle` and an optional `footer`, such as the da
 
 Exploralytics needs Python 3.9 or newer, pandas 1.3, NumPy 1.20 and Plotly 5.23, or anything newer.
 
+## Use it with an AI assistant
+
+Coding agents such as Claude Code and Codex may not know Exploralytics well. This [skill](https://github.com/JpCurada/exploralytics/tree/main/skills/exploralytics) teaches them which chart answers which question, and the exact parameters. In the folder of your project, run:
+
+```bash
+npx skills add JpCurada/exploralytics
+```
+
+Then ask as usual, such as "Which products grew the most? Use exploralytics". [Use with AI](https://exploralytics.readthedocs.io/en/latest/ai.html) has the way without `npx`, a text for your `AGENTS.md` or `CLAUDE.md`, and files for other assistants.
+
 ## Contributing
 
 Contributions are welcome, including your first one. [CONTRIBUTING.md](https://github.com/JpCurada/exploralytics/blob/main/CONTRIBUTING.md) explains the setup and how to add a chart. Good places to start:

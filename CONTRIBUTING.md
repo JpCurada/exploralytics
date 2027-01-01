@@ -47,7 +47,8 @@ Then:
 2. Add it to `examples/tour.ipynb`, in a cell with `fig = viz.plot_...` and a `title` that asks a question. The documentation takes its code and charts from there, so the cell may only use the sample data.
 3. Create its image with `pip install kaleido` and `python docs/make_images.py`. Commit only the images that you meant to change.
 4. Describe it on the page in `docs/source/charts` that fits, followed by `.. chart:: name` and `:data:` with the shape of the data it needs. That adds the chart, its first rows, its code and a table of its parameters, which comes from the docstring.
-5. Add `name: what it is for` under the matching question in `docs/source/visualization.rst`, and to the table in `README.md`.
+5. Add `name: what it is for` under the matching question in `docs/source/visualization.rst`, to the tables in `README.md` and `skills/exploralytics/SKILL.md`, and to the list in `src/exploralytics/__init__.py`.
+6. Run `python docs/make_ai_files.py`, which updates the chart reference that coding agents read. Do this after every change to a docstring, a chart page or an example. A test fails if you forget.
 
 **Look at the image.** Tests cannot see overlapping labels. Try long names, many categories and a small size such as `Visualizer(width=700, height=450)`.
 
@@ -64,6 +65,7 @@ Then open `docs/build/index.html`. `-W` turns warnings into errors, as Read the 
 | --- | --- |
 | Text of the pages | `docs/source/*.rst` and `docs/source/charts/*.rst` |
 | Example code, titles and data | `examples/tour.ipynb` |
+| What coding agents are told | `skills/exploralytics/SKILL.md` and `docs/make_ai_files.py` |
 | Options of a method | Its docstring in `visualizer.py` |
 | Colors and fonts of the site | `docs/source/conf.py` and `docs/source/_static/custom.css` |
 

@@ -28,6 +28,7 @@ Where to go next
 - **New here?** :doc:`usage` takes you from a DataFrame to a finished chart.
 - **Have a table that does not fit?** :doc:`data` shows how to shape it.
 - **Know your question?** :doc:`visualization` shows all 25 charts, grouped by what they answer.
+- **Coding with an AI assistant?** :doc:`ai` teaches Claude Code, Codex and others to use these charts.
 - **Want to try it first?** `Open the tour in Colab <https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb>`_
   and run every chart in your browser.
 
@@ -39,6 +40,7 @@ Where to go next
    usage
    data
    customize
+   ai
 
 .. toctree::
    :hidden:

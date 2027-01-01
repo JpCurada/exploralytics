@@ -46,6 +46,20 @@ def read_charts():
     return charts
 
 
+def read_parameters(method):
+    """Return the name, default, type and description of each parameter, from the code and its docstring."""
+    section = inspect.getdoc(method).split("Parameters\n----------\n")[1].split("\n\nReturns\n")[0]
+    described = {}
+    for names, kind, text in re.findall(r"^(\w+(?:, \w+)*) : (.*)\n((?:    .*\n?)+)", section, re.M):
+        text = re.sub(r"\s*\(default: [^)]*\)", "", " ".join(text.split()))
+        described.update(dict.fromkeys(names.split(", "), (kind.replace(", optional", ""), text)))
+    parameters = list(inspect.signature(method).parameters.values())[1:]
+    unknown = set(described) ^ {parameter.name for parameter in parameters}
+    if unknown:
+        raise ValueError(f"The docstring of {method.__name__} does not match its parameters: {unknown}")
+    return [(p.name, "" if p.default is p.empty else repr(p.default), *described[p.name]) for p in parameters]
+
+
 def read_sample_data():
     """Return the cells that the examples need: the setup, orders, provinces and reviews."""
     return [cell for cell in read_cells() if re.search(r"^(viz|products|provinces|good) = ", cell, re.M)]
