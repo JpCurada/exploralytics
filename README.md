@@ -1,153 +1,133 @@
 # Exploralytics
 
-[![PyPI Latest Release](https://img.shields.io/pypi/v/exploralytics.svg)](https://pypi.org/project/exploralytics/)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue.svg)](https://www.linkedin.com/in/jpcurada/)
-[![GitHub](https://img.shields.io/badge/GitHub-Follow-black.svg)](https://github.com/JpCurada)
+[![PyPI](https://img.shields.io/pypi/v/exploralytics.svg)](https://pypi.org/project/exploralytics/)
+[![Tests](https://github.com/JpCurada/exploralytics/actions/workflows/tests.yml/badge.svg)](https://github.com/JpCurada/exploralytics/actions/workflows/tests.yml)
+[![Documentation](https://readthedocs.org/projects/exploralytics/badge/?version=latest)](https://exploralytics.readthedocs.io/en/latest/)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)
 
-## What is it?
-A Python toolkit that streamlines the creation of Plotly visualizations for exploratory data analysis (EDA). Built to simplify the visualization workflow, Exploralytics provides an intuitive interface for creating common EDA plots like histograms, correlation matrices, and bar charts with consistent styling and formatting.
+**15 ready-made charts for exploring data, each from one method call.** Pass a pandas DataFrame, get an interactive Plotly figure with sorting, labels and layout already done.
 
- > I created this to simplify my own workflow, but other data professionals might find it useful too.
-
-## Main Features
-Create sophisticated data visualizations with minimal code. Key features include:
-
-- **Histogram Grid**: Analyze distributions of multiple numerical variables
-- **Correlation Analysis**: 
-  - Full correlation matrix heatmap
-  - Target-focused correlation analysis
-- **Bar Charts**: 
-  - Horizontal bar plots with customizable highlighting
-  - Dot plots with connecting lines
-  - Dumbbell charts for change between two values
-  - Tornado charts for sensitivity analysis
-- **Distributions**: Split violins, rainclouds, and scatter plots with a hexagon density layer
-- **Part to Whole**: Waffle charts, sunbursts, and bars filled with treemap tiles
-- **Patterns and Trends**: Stream plots, and heatmaps with row and column totals
-- **Consistent Styling**: Unified look across all visualizations
-- **Customization Options**: Colors, dimensions, templates, and more
-
-## Installation
-
-Requires Python 3.9 or newer.
-
-Using pip:
 ```bash
 pip install exploralytics
 ```
 
-Or install from source:
-```bash
-git clone https://github.com/jpcurada/exploralytics.git
-cd exploralytics
-pip install -e .
-```
+**[Try every chart in your browser](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)**, with nothing to install.
 
-## Usage Examples
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/treemap_bar.png" alt="Treemap bar chart"><br><b>Treemap bar</b><br><code>plot_treemap_bar</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/dumbbell.png" alt="Dumbbell chart"><br><b>Dumbbell</b><br><code>plot_dumbbell</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/stream.png" alt="Stream chart"><br><b>Stream</b><br><code>plot_stream</code></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/raincloud.png" alt="Raincloud chart"><br><b>Raincloud</b><br><code>plot_raincloud</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/tornado.png" alt="Tornado chart"><br><b>Tornado</b><br><code>plot_tornado</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/scatter_density.png" alt="Scatter with density chart"><br><b>Scatter with density</b><br><code>plot_scatter_density</code></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/split_violin.png" alt="Split violin chart"><br><b>Split violin</b><br><code>plot_split_violin</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/sunburst.png" alt="Sunburst chart"><br><b>Sunburst</b><br><code>plot_sunburst</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/heatmap_with_totals.png" alt="Heatmap with totals chart"><br><b>Heatmap with totals</b><br><code>plot_heatmap_with_totals</code></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/waffle.png" alt="Waffle chart"><br><b>Waffle</b><br><code>plot_waffle</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/hbar.png" alt="Horizontal bars chart"><br><b>Horizontal bars</b><br><code>plot_hbar</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/dot.png" alt="Dot plot chart"><br><b>Dot plot</b><br><code>plot_dot</code></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/histograms.png" alt="Histograms chart"><br><b>Histograms</b><br><code>plot_histograms</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/correlation_map.png" alt="Correlation map chart"><br><b>Correlation map</b><br><code>plot_correlation_map</code></td>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/correlation_with_target.png" alt="Correlation with a target chart"><br><b>Correlation with a target</b><br><code>plot_correlation_with_target</code></td>
+  </tr>
+</table>
 
-### Basic Usage
+## Why not just Plotly?
+
+Plotly can draw all of these. Exploralytics saves you from building the less common ones by hand. Take a dumbbell chart:
 
 ```python
-from exploralytics.visualize import Visualizer
 import pandas as pd
+from exploralytics import Visualizer
 
-# Initialize visualizer with custom styling
-viz = Visualizer(
-    color="#94C973",  # Custom color
-    height=768,       # Plot height
-    width=1366,       # Plot width
-    template="simple_white"  # Plotly template
-)
+sales = pd.DataFrame({
+    'product': ['Phones', 'Chairs', 'Paper'],
+    '2023': [120, 95, 60],
+    '2024': [165, 80, 72],
+})
 
-# Create histogram grid
-fig = viz.plot_histograms(
-    df,
-    title='Distribution Analysis',
-    subtitle='Histogram of numerical variables',
-    num_cols=2,
-    show_mean=True,
-    show_median=True
-)
-fig.show()
-
-# Create correlation heatmap
-fig = viz.plot_correlation_map(
-    df,
-    title='Correlation Analysis',
-    subtitle='Relationship between variables'
-)
-fig.show()
+viz = Visualizer()
+viz.plot_dumbbell(sales, x_col='product', start_col='2023', end_col='2024')
 ```
 
-### Advanced Features
+<details>
+<summary>A similar chart in plain Plotly</summary>
 
 ```python
-# Target-specific correlation analysis
-fig = viz.plot_correlation_with_target(
-    df,
-    target_column='sales',
-    title='Feature Importance',
-    subtitle='Correlation with sales'
-)
+import plotly.graph_objects as go
 
-# Horizontal bar plot with highlights
-fig = viz.plot_hbar(
-    df,
-    x_col='category',
-    y_col='value',
-    highlight_top_n=(3, '#2E75B6'),  # Highlight top 3 in blue
-    highlight_low_n=(2, '#FF9999')   # Highlight bottom 2 in red
-)
+sales['change'] = sales['2024'] - sales['2023']
+sales = sales.sort_values('change', ascending=False)
 
-# Dot plot with reference line
-fig = viz.plot_dot(
-    df,
-    x_col='category',
-    y_col='metric',
-    add_hline_at=('Average', 75.5),
-    top_n=10
-)
+fig = go.Figure()
+for _, row in sales.iterrows():
+    fig.add_trace(go.Scatter(
+        x=[row['2023'], row['2024']],
+        y=[row['product']] * 2,
+        mode='lines',
+        line=dict(color='#2A9D8F' if row['change'] >= 0 else '#E76F51', width=5),
+        showlegend=False,
+    ))
+for year, color in (('2023', '#7A8FA6'), ('2024', '#94C973')):
+    fig.add_trace(go.Scatter(
+        x=sales[year], y=sales['product'], mode='markers', marker=dict(size=14, color=color), name=year,
+    ))
+fig.add_trace(go.Scatter(
+    x=sales[['2023', '2024']].max(axis=1), y=sales['product'], mode='text',
+    text=[f'   {change:+}' for change in sales['change']], textposition='middle right', showlegend=False,
+))
+fig.update_layout(template='simple_white', yaxis_autorange='reversed')
 ```
 
-## Customization Options
+</details>
 
-The `Visualizer` class accepts several parameters for customization:
+Every method returns a normal Plotly figure, so you can keep customizing it with `fig.update_layout(...)`.
+
+## One style for every chart
 
 ```python
+import plotly.express as px
+
 viz = Visualizer(
-    color="#94C973",                    # Default color for plot elements
-    height=768,                         # Plot height in pixels
-    width=1366,                         # Plot width in pixels
-    template="simple_white",            # Plotly template
-    colorscale=px.colors.diverging.Earth,  # Color scale for heatmaps
-    texts_font_style="Arial",           # Font family
-    title_bold=True                     # Bold titles
+    color='#94C973',                       # Main color
+    height=768,                            # Size in pixels
+    width=1366,
+    template='simple_white',               # Any Plotly template
+    colorscale=px.colors.diverging.Earth,  # Colors of the correlation map
+    texts_font_style='Arial',              # Font of all text
+    title_bold=True,
 )
 ```
 
-## Dependencies
+All charts take a `title`, a `subtitle` and an optional `footer`, such as the data source. See the [documentation](https://exploralytics.readthedocs.io/en/latest/) for the options of each chart.
+
+## Requirements
+
+- Python 3.9 or newer
 - pandas >= 1.3.0
 - plotly >= 5.23.0
 - numpy >= 1.20.0
 
-## Development
+## Contributing
 
-Want to contribute? Here's how:
+Contributions are welcome, including your first one. [CONTRIBUTING.md](https://github.com/JpCurada/exploralytics/blob/main/CONTRIBUTING.md) explains the setup and how to add a chart. Good places to start:
 
-1. Fork the repository
-2. Create a feature branch
-```bash
-git checkout -b feature/new-feature
-```
-3. Make your changes
-4. Submit a pull request
+- Look for issues labeled [good first issue](https://github.com/JpCurada/exploralytics/labels/good%20first%20issue)
+- [Request a chart or report a bug](https://github.com/JpCurada/exploralytics/issues/new/choose)
 
-## License
-BSD License
+If Exploralytics saves you time, a star helps others find it.
 
-## Support
-For bugs, questions, or suggestions, please [open an issue](https://github.com/jpcurada/exploralytics/issues) on GitHub.
+## Credits
 
----
-Created and maintained by John Paul Curada. Contributions welcome!
+Created and maintained by [John Paul Curada](https://www.linkedin.com/in/jpcurada/). Ten of the charts were inspired by an article by Shelby Temple on unusual charts.
 
+Released under the [BSD 3-Clause License](https://github.com/JpCurada/exploralytics/blob/main/LICENSE).
