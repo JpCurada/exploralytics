@@ -1,3 +1,4 @@
+import difflib
 import re
 
 import numpy as np
@@ -333,3 +334,38 @@ def check_part_to_whole(totals, parts=None) -> None:
         raise ValueError("Negative totals cannot be shown as part of a whole")
     if not np.sum(np.asarray(totals)) > 0:
         raise ValueError("There is nothing to show, the total is zero")
+
+def check_data(df: pd.DataFrame, *columns) -> None:
+    """
+    Check that a DataFrame has the given columns, and at least one row to show.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Data to check
+    *columns : str or None
+        Columns a plot needs. None stands for an optional column that is not used
+
+    Raises
+    ------
+    TypeError
+        If df is not a DataFrame
+    KeyError
+        If a column does not exist
+    ValueError
+        If no row has a value in every column
+    """
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError(f"df must be a pandas DataFrame, not {type(df).__name__}")
+    columns = [column for column in columns if column is not None]
+    for column in columns:
+        if column not in df.columns:
+            names = [str(name) for name in df.columns]
+            close = difflib.get_close_matches(str(column), names, n=1)
+            hint = f"Did you mean '{close[0]}'? " if close else ""
+            more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+            raise KeyError(f"There is no column '{column}'. {hint}Columns: {', '.join(names[:10])}{more}")
+    if df.empty:
+        raise ValueError("There is nothing to show, the data is empty")
+    if columns and not df[columns].notna().all(axis=1).any():
+        raise ValueError(f"There is nothing to show, no row has a value in: {', '.join(map(str, columns))}")

@@ -405,3 +405,47 @@ def test_wrap_html_keeps_the_tags_of_a_split_word():
     assert all(line.startswith(f'<a href="{url}">') and line.endswith("</a>") for line in lines)
     assert max(len(re.sub(r"<[^>]*>", "", line)) for line in lines) <= 20
     assert "".join(re.sub(r"<[^>]*>", "", line) for line in lines) == url
+
+
+@pytest.mark.parametrize("call", [
+    lambda v, df: v.plot_histograms(df, specific_cols=["grop"]),
+    lambda v, df: v.plot_correlation_with_target(df, "grop"),
+    lambda v, df: v.plot_hbar(df, "grop"),
+    lambda v, df: v.plot_dot(df, "grop", "a"),
+    lambda v, df: v.plot_split_violin(df, "grop", "a", "half"),
+    lambda v, df: v.plot_waffle(df, "grop"),
+    lambda v, df: v.plot_heatmap_with_totals(df, "grop", "half"),
+    lambda v, df: v.plot_stream(df, "date", "grop", "a"),
+    lambda v, df: v.plot_treemap_bar(df, "half", "grop", "date", "a"),
+    lambda v, df: v.plot_dumbbell(df, "grop", "a", "b"),
+    lambda v, df: v.plot_tornado(df, "grop", "a", "b", 0),
+    lambda v, df: v.plot_sunburst(df, ["half", "grop"]),
+    lambda v, df: v.plot_raincloud(df, "grop", "a"),
+    lambda v, df: v.plot_scatter_density(df, "grop", "a"),
+])
+def test_misspelled_column_is_named_with_a_suggestion(call, df):
+    with pytest.raises(KeyError, match="no column 'grop'. Did you mean 'group'.*Columns: a, b"):
+        call(Visualizer(), df)
+
+
+@pytest.mark.parametrize("name", PLOTS)
+def test_data_without_rows_is_rejected(name, df, totals):
+    with pytest.raises(ValueError, match="nothing to show"):
+        PLOTS[name](Visualizer(), df.head(0), totals.head(0))
+
+
+@pytest.mark.parametrize("call, message", [
+    (lambda v, df: v.plot_histograms(df[["group"]]), "no numerical columns"),
+    (lambda v, df: v.plot_correlation_map(df[["a", "group"]]), "at least 2 numerical columns, found 1"),
+    (lambda v, df: v.plot_correlation_with_target(df, "group"), "'group' must be numerical"),
+    (lambda v, df: v.plot_correlation_with_target(df[["a", "group"]], "a"), "compare with 'a'"),
+    (lambda v, df: v.plot_hbar(df.assign(a=np.nan), "group", "a"), "no row has a value in: group, a"),
+])
+def test_unsuitable_columns_raise_clear_error(call, message, df):
+    with pytest.raises(ValueError, match=message):
+        call(Visualizer(), df)
+
+
+def test_data_must_be_a_dataframe():
+    with pytest.raises(TypeError, match="pandas DataFrame, not list"):
+        Visualizer().plot_hbar([1, 2], "a")

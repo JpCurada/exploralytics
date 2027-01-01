@@ -13,6 +13,7 @@ from .utils import (
     highlight_bars_colors,
     add_footer,
     category_label,
+    check_data,
     check_part_to_whole,
     check_unique,
     format_values,
@@ -163,11 +164,20 @@ class Visualizer:
             Figure containing the histogram subplots
         """
 
+        if isinstance(specific_cols, str):
+            specific_cols = [specific_cols]
+        check_data(df)
+        for column in specific_cols:
+            check_data(df, column)
+
         # Select columns based on input: either use specific columns or all numerical columns
         if len(specific_cols) >= 1:
             numerical_columns = df[specific_cols].select_dtypes(include=np.number).columns.tolist()
         else:
             numerical_columns = df.select_dtypes(include=np.number).columns.tolist()
+
+        if not numerical_columns:
+            raise ValueError("There are no numerical columns to plot")
 
         # Calculate number of rows needed based on number of columns and subplots
         num_rows = identify_num_rows(numerical_columns, desired_num_col=num_cols)
@@ -271,8 +281,13 @@ class Visualizer:
         plotly.graph_objects.Figure
             Figure containing the correlation heatmap
         """
+        check_data(df)
+        numerical = df.select_dtypes(include=np.number)
+        if numerical.shape[1] < 2:
+            raise ValueError(f"A correlation map needs at least 2 numerical columns, found {numerical.shape[1]}")
+
         # Calculate correlation matrix and round values to 2 decimal places
-        corr = df.select_dtypes(include=np.number).corr().round(2)  
+        corr = numerical.corr().round(2)
         
         # Create mask for upper triangle to avoid redundant information
         mask = np.triu(np.ones_like(corr, dtype=bool))
@@ -363,8 +378,14 @@ class Visualizer:
         plotly.graph_objects.Figure
             Interactive bar chart showing correlation coefficients
         """
+        check_data(df, target_column)
+
         # Select numerical columns only
         df = df.select_dtypes(include=np.number)
+        if target_column not in df.columns:
+            raise ValueError(f"'{target_column}' must be numerical")
+        if df.shape[1] < 2:
+            raise ValueError(f"There are no numerical columns to compare with '{target_column}'")
 
         # Calculate correlations with target and sort them
         correlations = df.corr()[target_column].sort_values()
@@ -467,6 +488,8 @@ class Visualizer:
         plotly.graph_objects.Figure
             Interactive horizontal bar plot
         """
+        check_data(df, x_col, y_col)
+
         # Create empty figure canvas
         fig = go.Figure()
 
@@ -598,6 +621,8 @@ class Visualizer:
         plotly.graph_objects.Figure
             Interactive dot plot figure
         """
+        check_data(df, x_col, y_col)
+
         # Sort values in descending order and limit to top_n if specified
         plot_data = df.sort_values(y_col, ascending=False)
         if top_n:
@@ -794,6 +819,7 @@ class Visualizer:
         ValueError
             If split_col does not have exactly two groups, or is also x_col
         """
+        check_data(df, x_col, y_col, split_col)
         if split_col == x_col:
             raise ValueError("split_col and x_col must be different columns")
         data = df[[x_col, y_col, split_col]].dropna()
@@ -894,6 +920,7 @@ class Visualizer:
         ValueError
             If a category total is negative or all are zero
         """
+        check_data(df, x_col, y_col)
         if y_col is not None:
             df = df.dropna(subset=[y_col])
         groups = df.groupby(x_col, observed=True)
@@ -1004,6 +1031,7 @@ class Visualizer:
         plotly.graph_objects.Figure
             Interactive heatmap figure. Totals cover only the categories shown
         """
+        check_data(df, x_col, y_col, value_col)
         groups = df.groupby([y_col, x_col], observed=True)
         cells = (groups.size() if value_col is None else groups[value_col].sum()).unstack(fill_value=0)
         cells = cells.reindex(
@@ -1125,6 +1153,7 @@ class Visualizer:
         ValueError
             If a period total of a category is negative, or there is only one period
         """
+        check_data(df, date_col, category_col, value_col)
         dates = pd.to_datetime(df[date_col])
         table = (
             df.assign(**{date_col: dates})
@@ -1226,6 +1255,7 @@ class Visualizer:
         ValueError
             If a tile total is negative
         """
+        check_data(df, bar_col, category_col, tile_col, value_col)
         bars = ordered_categories(df[bar_col], order)
         data = df[df[bar_col].isin(bars)]
         tiles = data.groupby([bar_col, category_col, tile_col], observed=True)[value_col].sum()
@@ -1373,6 +1403,7 @@ class Visualizer:
         ValueError
             If a category appears more than once
         """
+        check_data(df, x_col, start_col, end_col)
         data = df[[x_col, start_col, end_col]].dropna()
         check_unique(data[x_col])
         data = data.assign(_change=data[end_col] - data[start_col]).sort_values('_change', ascending=False)
@@ -1480,6 +1511,7 @@ class Visualizer:
         ValueError
             If a driver appears more than once
         """
+        check_data(df, x_col, low_col, high_col)
         data = df[[x_col, low_col, high_col]].dropna()
         check_unique(data[x_col])
         swing = (data[high_col] - data[low_col]).abs()
@@ -1584,6 +1616,7 @@ class Visualizer:
             If a wedge total is negative
         """
         path_cols = [path_cols] if isinstance(path_cols, str) else list(path_cols)
+        check_data(df, *path_cols, value_col)
         groups = df.groupby(path_cols, observed=True)
         measure = value_col or 'Count'
         wedges = groups.size() if value_col is None else groups[value_col].sum()
@@ -1649,6 +1682,7 @@ class Visualizer:
         plotly.graph_objects.Figure
             Interactive raincloud figure
         """
+        check_data(df, x_col, y_col)
         data = df[[x_col, y_col]].dropna()
         categories = ordered_categories(data[x_col], order)
 
@@ -1735,6 +1769,7 @@ class Visualizer:
         ValueError
             If the columns are the same, not numerical or without complete rows
         """
+        check_data(df, x_col, y_col)
         if x_col == y_col:
             raise ValueError("x_col and y_col must be different columns")
         for column in (x_col, y_col):
