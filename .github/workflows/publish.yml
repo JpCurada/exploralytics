@@ -6,7 +6,11 @@ on:
       - 'v*'  # Trigger on version tags
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build-and-publish:
+    needs: test
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v3

@@ -1,0 +1,35 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:  # Lets the publish workflow run the tests first
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}, Plotly ${{ matrix.plotly }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: '3.9', plotly: '5.23.0' }  # Oldest supported versions
+          - { os: ubuntu-latest, python: '3.9', plotly: latest }
+          - { os: ubuntu-latest, python: '3.12', plotly: '6.0.0' }
+          - { os: ubuntu-latest, python: '3.14', plotly: latest }
+          - { os: windows-latest, python: '3.13', plotly: latest }
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: astral-sh/setup-uv@v6
+
+    - name: Run tests against the installed package
+      shell: bash
+      run: |
+        plotly=${{ matrix.plotly == 'latest' && 'plotly' || format('plotly=={0}', matrix.plotly) }}
+        uv run --no-project --python ${{ matrix.python }} --with . --with pytest --with "$plotly" \
+          python -m pytest -o pythonpath=
