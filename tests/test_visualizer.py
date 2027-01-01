@@ -95,6 +95,11 @@ def test_correlation_map_shows_lower_triangle():
     assert cells.layout.annotations[0].text == "2024"
 
 
+def test_correlation_map_colors_are_centered_on_zero(df):
+    heatmap = Visualizer().plot_correlation_map(df).data[0]
+    assert (heatmap.zmin, heatmap.zmax) == (-1, 1)
+
+
 def test_hbar_counts_categories(df):
     bar = Visualizer().plot_hbar(df, "group").data[0]
     assert dict(zip(bar.y, bar.x)) == {"w": 5, "x": 5, "y": 5, "z": 5}

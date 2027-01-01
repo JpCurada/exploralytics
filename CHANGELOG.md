@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plot_histograms(specific_cols=...)` also accepts a single column name
 
 ### Fixed
+- `plot_correlation_map` colors now always run from -1 to 1. Weak correlations could look like negative ones before, and colors could not be compared between charts
 - A word in a footer that is longer than the line, such as a web address, is split instead of running off the figure. Links stay links on every line. Thanks to [@SaltGardenia](https://github.com/SaltGardenia) for this fix, [#7](https://github.com/JpCurada/exploralytics/pull/7)
 
 ### Removed

@@ -433,6 +433,8 @@ class Visualizer:
             x=df_mask.columns.tolist(),     # Column names for x-axis
             y=df_mask.columns.tolist(),     # Column names for y-axis
             colorscale=self.colorscale,     # Color scheme for heatmap
+            zmin=-1,                        # Full range, so the middle color means no correlation
+            zmax=1,
             showscale=True,                 # Show color scale
             ygap=1,                         # Gap between y-axis cells
             xgap=1,                         # Gap between x-axis cells
