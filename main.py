@@ -2,7 +2,7 @@
 
 import pandas as pd
 import numpy as np
-from src.visualize import Visualizer
+from src.exploralytics.visualize import Visualizer
 
 def create_sample_data():
     """Create sample data for demonstration."""
@@ -40,30 +40,21 @@ def main():
     )
     dist_fig.show()
     
-    # # 2. Correlation analysis
-    # corr_fig = viz.plot_correlation(
-    #     df[['normal', 'uniform', 'exponential', 'correlated']],
-    #     title='Correlation Analysis'
-    # )
-    # corr_fig.show()
+    # 2. Correlation analysis
+    corr_fig = viz.plot_correlation_map(
+        df[['normal', 'uniform', 'exponential', 'correlated']],
+        title='Correlation Analysis'
+    )
+    corr_fig.show()
     
-    # # 3. Time series analysis
-    # time_fig = viz.plot_time_series(
-    #     df,
-    #     date_column='date',
-    #     value_column='sales',
-    #     title='Sales Over Time'
-    # )
-    # time_fig.show()
-    
-    # Custom styling example
-    viz.update_style(font_size=14, title_x=1)
-    custom_fig = viz.plot_histograms(
+    # 3. Custom styling example
+    custom_viz = Visualizer(color='#2E75B6', texts_font_style='Arial', title_bold=True)
+    custom_fig = custom_viz.plot_histograms(
         df,
-        title='Custom Styled Plot',
-        columns=['normal', 'uniform'],
+        specific_cols=['normal', 'uniform'],
         num_cols=2,
-        subtitle='With larger font size'
+        title='Custom Styled Plot',
+        subtitle='With a custom color, font and bold title'
     )
     custom_fig.show()
 
