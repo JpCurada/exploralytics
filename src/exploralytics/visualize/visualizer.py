@@ -1,7 +1,6 @@
 import plotly.graph_objects as go
 import pandas as pd
 import numpy as np
-import plotly.figure_factory as ff
 import plotly.express as px
 from plotly.subplots import make_subplots
 
@@ -77,6 +76,7 @@ class Visualizer:
             title_x=0.5,  # Center title horizontally
             
             # General figure settings
+            font_family=self.font_family,  # Set font family for all text
             showlegend=False,  # Hide legend by default
             height=self.height,  # Set figure height from class attribute
             width=self.width,  # Set figure width from class attribute
@@ -149,7 +149,7 @@ class Visualizer:
 
         # Select columns based on input: either use specific columns or all numerical columns
         if len(specific_cols) >= 1:
-            numerical_columns = [column for column in specific_cols if df[column].dtypes in ['int64', 'float64']]
+            numerical_columns = df[specific_cols].select_dtypes(include=np.number).columns.tolist()
         else:
             numerical_columns = df.select_dtypes(include=np.number).columns.tolist()
 
@@ -205,6 +205,7 @@ class Visualizer:
             title_x=0.5,  # Center title horizontally
             
             # General figure settings
+            font_family=self.font_family,  # Set font family for all text
             showlegend=False,  # Hide legend by default
             height=self.height,  # Set figure height from class attribute
             width=self.width,  # Set figure width from class attribute
@@ -255,7 +256,7 @@ class Visualizer:
             Figure containing the correlation heatmap
         """
         # Calculate correlation matrix and round values to 2 decimal places
-        corr = df.select_dtypes(['int', 'float']).corr().round(2)  
+        corr = df.select_dtypes(include=np.number).corr().round(2)  
         
         # Create mask for upper triangle to avoid redundant information
         mask = np.triu(np.ones_like(corr, dtype=bool))
@@ -269,8 +270,11 @@ class Visualizer:
                       for col2, val in zip(df_mask.columns, row)]
                     for col1, row in zip(df_mask.index, df_mask.values)]
 
-        # Create annotated heatmap with custom settings
-        fig = ff.create_annotated_heatmap(
+        # Show the values with 2 decimal places, and nothing in the masked cells
+        cell_text = [["" if pd.isna(val) else f"{val:.2f}" for val in row] for row in df_mask.values]
+
+        # Create heatmap with custom settings
+        fig = go.Figure(go.Heatmap(
             z=df_mask.to_numpy(),           # Correlation values
             x=df_mask.columns.tolist(),     # Column names for x-axis
             y=df_mask.columns.tolist(),     # Column names for y-axis
@@ -280,12 +284,10 @@ class Visualizer:
             xgap=1,                         # Gap between x-axis cells
             hoverongaps=False,              # Disable hover on empty cells
             hoverinfo='text',               # Use custom hover text
-            text=hovertext                  # Custom hover text
-        )
-
-        # Add optional footer
-        if footer is not None:
-          add_footer(fig, footer, font_family=self.font_family)
+            hovertext=hovertext,            # Custom hover text
+            text=cell_text,                 # Correlation values shown in the cells
+            texttemplate='%{text}'
+        ))
 
         # Move x-axis labels to bottom of plot
         fig.update_xaxes(side="bottom")
@@ -304,17 +306,10 @@ class Visualizer:
 
         # Apply the combined layout configuration
         fig.update_layout(**layout_config)
- 
-        # Format cell annotations - remove NaN values and format numbers
-        for i in range(len(fig.layout.annotations)):
-            if fig.layout.annotations[i].text == 'nan':
-                fig.layout.annotations[i].text = ""    # Replace NaN with empty string
-            else:
-                try:
-                    value = float(fig.layout.annotations[i].text)
-                    fig.layout.annotations[i].text = f"{value:.2f}"    # Format to 2 decimal places
-                except ValueError:
-                    pass
+
+        # Add optional footer
+        if footer is not None:
+          add_footer(fig, footer, font_family=self.font_family)
 
         return fig
 
@@ -353,7 +348,7 @@ class Visualizer:
             Interactive bar chart showing correlation coefficients
         """
         # Select numerical columns only
-        df = df.select_dtypes(['int', 'float'])
+        df = df.select_dtypes(include=np.number)
 
         # Calculate correlations with target and sort them
         correlations = df.corr()[target_column].sort_values()
@@ -376,15 +371,17 @@ class Visualizer:
                 marker_color=colors,         # Color bars based on correlation
                 text=[f'{x:.2f}' for x in correlations.values],  # Show correlation values
                 textposition='outside',      # Place text outside of bars
+                cliponaxis=False,            # Keep labels at the edge visible
             )
         )
 
-        # Add optional footer
-        if footer is not None:
-          add_footer(fig, footer, font_family=self.font_family)
-
         # Get the base configuration
         layout_config = self._get_base_layout_config(title, subtitle)
+
+        # Leave room for the value labels next to the longest bars
+        low, high = min(correlations.min(), 0), max(correlations.max(), 0)
+        padding = (high - low) * 0.1
+        x_range = [low - padding if low < 0 else 0, high + padding if high > 0 else 0]
 
         # Update base configuration with specific settings
         layout_config.update({
@@ -392,12 +389,18 @@ class Visualizer:
             'xaxis_title': 'Correlation Coefficient',
             'xaxis_gridwidth': 1,
             'xaxis_tickformat': '.2f',
+            'xaxis_range': x_range,
             'yaxis_title': 'Features',
             'yaxis_autorange': "reversed"
         })
 
         # Apply the combined layout configuration
         fig.update_layout(**layout_config)
+
+        # Add optional footer
+        if footer is not None:
+          add_footer(fig, footer, font_family=self.font_family)
+
         return fig
     
     def plot_hbar(
@@ -512,10 +515,6 @@ class Visualizer:
                 line_width=2,
             )
 
-        # Add optional footer
-        if footer is not None:
-          add_footer(fig, footer, font_family=self.font_family)
-
         # Get the base configuration
         layout_config = self._get_base_layout_config(title, subtitle)
 
@@ -528,6 +527,11 @@ class Visualizer:
 
         # Apply the combined layout configuration
         fig.update_layout(**layout_config)
+
+        # Add optional footer
+        if footer is not None:
+          add_footer(fig, footer, font_family=self.font_family)
+
         return fig
     
     def plot_dot(
@@ -600,6 +604,7 @@ class Visualizer:
               ),
               text=plot_data[y_col].round(1),
               textposition='top center',
+              cliponaxis=False,  # Keep the label of the highest dot visible
               hovertemplate=(
                   f"<b>{x_col}</b>: " + "%{x}<br>" +
                   f"{y_col}: " + "%{y:,.2f}<br>" +
@@ -630,10 +635,6 @@ class Visualizer:
               layer="below",
           )
 
-        # Add optional footer
-        if footer is not None:
-          add_footer(fig, footer, font_family=self.font_family)
-          
         # Get the base configuration
         layout_config = self._get_base_layout_config(title, subtitle)
 
@@ -651,4 +652,9 @@ class Visualizer:
 
         # Apply the combined layout configuration
         fig.update_layout(**layout_config)
+
+        # Add optional footer
+        if footer is not None:
+          add_footer(fig, footer, font_family=self.font_family)
+
         return fig
