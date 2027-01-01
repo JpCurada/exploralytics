@@ -23,7 +23,7 @@ https://github.com/JpCurada/exploralytics
 
 from .visualize import Visualizer
 
-__version__ = '1.0.1'  # Updated version
+__version__ = '1.1.0'
 __author__ = 'John Paul Curada'
 __email__ = 'johncurada.work@gmail.com'
 
