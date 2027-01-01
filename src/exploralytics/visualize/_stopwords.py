@@ -6,7 +6,9 @@ The lists were written for this package and checked in January 2027 against two 
 - English: the NLTK stopwords corpus, https://github.com/nltk/nltk_data. Every whole word in
   it is in ENGLISH or NEGATIONS. Pieces of contractions, such as "didn", are not needed here.
 - Filipino: stopwords-iso, https://github.com/stopwords-iso/stopwords-tl. Its grammatical
-  words are in FILIPINO or NEGATIONS.
+  words are in FILIPINO or NEGATIONS. The most frequent words of Tagalog film subtitles
+  (https://github.com/hermitdave/FrequencyWords) and of 300 random Tagalog Wikipedia pages were
+  then read through for words that were missing.
 
 Where they differ, these rules decide:
 
@@ -15,8 +17,10 @@ Where they differ, these rules decide:
    list has none of them.
 3. Keep words that can be the point of a text. The published Filipino list leaves out "gusto"
    (like), "kulang" (lacking), "mahusay" (excellent), "marami" (many) and numbers, for example.
-4. Keep words with two meanings if one of them matters, such as "bago" (before, or new) and
-   "man", which is a particle in Filipino.
+4. Keep words with two meanings if one of them matters, such as "bago" (before, or new),
+   "kita" (you, or income) and "man", which is a particle in Filipino.
+5. Include the forms with a linker, such as "akong" for "ako" and "bang" for "ba", unless the
+   form is a common English word, such as "ring" and "hang".
 
 To improve a list, add lower case words separated by spaces, and follow these rules.
 """
@@ -36,15 +40,23 @@ they'll he'd he'll she'd she'll it'd it'll that'll there'd who'd who'll would've
 """.split())
 
 FILIPINO = set("""
-aba akin aking ako alin amin aming ang ano anong anu anumang at atin ating ay ayan ayon ba bakit basta
-bawat daw dahil dapat din dito diyan dyan doon dun e eh eto ganito ganoon ganun ganyan gayon gayunman ha
-habang hanggang heto ikaw inyo inyong ito itong iyan iyo iyon iyong isang kahit kailanman kami kanila
-kanilang kanino kaniya kaniyang kanya kanyang kapag kasi katulad kay kaya kayo kaysa ka ko kong kung kundi lamang
-lang lng lahat maaari maaaring maging mas may mayroon meron mga mismo mo mula muna na nag naging nang napaka naman nmn namin naming
-nandito narito nasa nasaan natin nating ng nga ngayon ngunit ni nila nilang nina ninyo nito niya niyang nya niyan niyo nyo niyon
-nung noon noong nun nya o oo opo pa paano pag pagkatapos pala pamamagitan para pati pero po raw rin rito roon sa
-saan si sila silang sina sino siya sya sobrang subalit tayo talaga tapos tulad tungkol una ung upang
-ung yan yang yata yon yong yun yung kc ksi kse pra pro
+aba abang ah akin aking ako akong alin aling alinman amin aming ang ano anong anu anuman anumang at
+atin ating ay ayan ayon ayun ba bagaman bakit bang basta bawat dahil dapat daw diba din ding dito
+ditong diyan doon doong dto dun dyan e eh eto etong gaano gaanong ganito ganitong ganon ganong
+ganoon ganoong ganun ganung ganyan ganyang gayon gayundin gayunman ha habang hanggang heto hetong
+hoy huy ikaw ilan ilang inyo inyong isang ito itong iyan iyang iyo iyon iyong ka kahit kailan
+kailanman kami kaming kang kanila kanilang kanino kaninong kaniya kaniyang kanya kanyang kapag kasi
+kasing katulad kay kaya kayang kayo kayong kaysa kc kelan kesa kina kng ko kong kse ksi kundi kung
+lahat lamang lang lng maaari maaaring maari maaring maging mas masyado masyadong may mayroon
+mayroong medyo meron merong mga mismo mismong mo mong mula muna munang na nag naging nalang naman
+namang namin naming nandito nang napaka narito nasa nasaan natin nating ng nga ngang ngayon ngayong
+ngunit ni nila nilang nina ninyo ninyong nito nitong niya niyan niyang niyo niyon niyong nlang nlng
+nmn noon noong nun nung nya nyan nyang nyo nyong o oh oo opo pa paano paanong pag pagkatapos pala
+palang pamamagitan pang para parang pati pero pinaka po pong pra puwede puwedeng pwede pwedeng raw
+rin rito ritong roon sa saan saang saanman sakanya saken sakin saking samantala samantalang samin
+sapagkat sayo sayong si sila silang sina sino sinong sinuman sinumang siya siyang sobrang subalit
+sya syang talaga talagang tapos tayo tayong tulad tungkol uh ung upang yan yang yata yatang yon yong
+yun yung
 """.split())
 
 # Left out on their own, but kept in phrases, where they turn the meaning around

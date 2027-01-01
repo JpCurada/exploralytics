@@ -599,6 +599,12 @@ def test_common_english_and_filipino_words_are_left_out():
     }
 
 
+def test_filipino_linkers_and_chat_spellings_are_left_out():
+    assert words_of("Pwede bang palitan? Parang sira akong nabili, sakin lng nmn") == {
+        "palitan": 1, "sira": 1, "nabili": 1
+    }
+
+
 def test_phrases_are_adjacent_in_the_text():
     assert words_of("peace and security", ngram=2) == {}
     assert words_of("peace and security", ngram=3) == {"peace and security": 1}
@@ -620,7 +626,8 @@ def test_stopword_lists_are_clean():
         assert all(word == word.lower().strip() for word in words)
     assert not NEGATIONS & (ENGLISH | FILIPINO)
     # These can be the point of a text, see the rules in _stopwords.py
-    assert not {"gusto", "kulang", "mahusay", "marami", "sana", "bago", "man"} & (ENGLISH | FILIPINO)
+    assert not {"gusto", "kulang", "mahusay", "marami", "sana", "bago", "man", "kita", "una",
+                "iba", "pro"} & (ENGLISH | FILIPINO)
 
 
 def test_top_words_counts_rows_not_uses():
