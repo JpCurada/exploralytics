@@ -29,6 +29,8 @@ Features
     * Waffle charts, sunbursts and treemap bars
     * Stream plots and heatmaps with totals
     * Dumbbell and tornado charts
+    * Top words, word comparison, word pairs, word spread and word clouds for text
+    * Maps of embeddings
 
 Getting Started
 ---------------

@@ -17,8 +17,8 @@ notebook, its result shows every chart.
    charts.skipped                    # Columns without a chart, and why
    charts.write_html('report.html')  # All charts as one page
 
-Columns that look like IDs, dates, long text and columns with one distinct value get no
-chart of their own. For millions of rows, pass a sample such as ``orders.sample(100_000)``
+Columns that look like IDs, dates and columns with one distinct value get no chart of
+their own. Columns with sentences get a chart of their top words. For millions of rows, pass a sample such as ``orders.sample(100_000)``
 to keep the charts light.
 
 Missing Values
@@ -252,6 +252,99 @@ Shows how far each driver moves an outcome from its baseline, biggest swing at t
        high_col='high',
        baseline=100000
    )
+
+Text
+----
+
+These charts take a column with one text per row, such as reviews or survey answers. They
+leave out common English and Filipino words, numbers, links and mentions. Pass
+``stopwords=['word', 'two words']`` to leave out more. Words are not reduced to a stem, so
+"deliver" and "delivery" are counted apart. They work best for languages written in the
+Latin alphabet, with spaces between words.
+
+Top Words
+^^^^^^^^^
+
+Shows the share of rows that use each word. ``ngram=2`` counts phrases of two words.
+
+.. code-block:: python
+
+   viz.plot_top_words(
+       reviews,
+       text_col='review',
+       ngram=2,
+       top_n=15
+   )
+
+Word Comparison
+^^^^^^^^^^^^^^^
+
+Shows the words that one group uses more than another, without differences that are likely
+to be chance. Choose ``groups`` if there are more than two.
+
+.. code-block:: python
+
+   viz.plot_word_comparison(
+       reviews,
+       text_col='review',
+       group_col='rating',
+       groups=(1, 5)
+   )
+
+Word Pairs
+^^^^^^^^^^
+
+Shows which common words are used in the same rows, with related words next to each other.
+
+.. code-block:: python
+
+   viz.plot_word_pairs(reviews, text_col='review')
+
+Word Spread
+^^^^^^^^^^^
+
+Tells words that many rows use from words that a few rows repeat. Most useful for longer
+texts, such as speeches or articles.
+
+.. code-block:: python
+
+   viz.plot_word_spread(speeches, text_col='speech')
+
+Word Cloud
+^^^^^^^^^^
+
+Draws words as a map. Bigger words are in more rows, and words that are often used in the same
+rows share an island and a color. Use it for a first impression, and ``plot_top_words`` to
+compare exact values.
+
+.. code-block:: python
+
+   viz.plot_word_cloud(reviews, text_col='review', top_n=60)
+
+Embeddings
+----------
+
+Shows which rows are similar, from vectors that you bring, such as those of a language model.
+This finds texts with the same meaning in different words, as far as the model knows the
+language.
+
+.. code-block:: python
+
+   from sentence_transformers import SentenceTransformer
+
+   vectors = SentenceTransformer('all-MiniLM-L6-v2').encode(reviews['review'].tolist())
+
+   viz.plot_embeddings(
+       reviews,
+       vectors,
+       text_col='review',
+       color_col='category'
+   )
+
+The default, ``method='pca'``, keeps the overall picture and tells how much of the differences
+it shows. ``method='tsne'`` separates groups more clearly, but the distance between groups then
+means little. It needs scikit-learn. Vectors with two values, such as the output of UMAP, are
+used as they are.
 
 Customization
 -------------

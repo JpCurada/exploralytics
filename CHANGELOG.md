@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `plot_top_words()`, `plot_word_comparison()`, `plot_word_pairs()` and `plot_word_spread()` for columns with text, such as reviews. They leave out common English and Filipino words
+- `plot_word_cloud()`, which puts words that are used together on the same island
+- `plot_embeddings()` for a map of embedding vectors, with PCA or t-SNE. Only t-SNE needs scikit-learn
+- `explore()` shows the top words of text columns, which it skipped before
+
 ### Fixed
 - `plot_tornado` no longer draws drivers more than once when the index of the data has repeated labels, such as after `pd.concat`
 

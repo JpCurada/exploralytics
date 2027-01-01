@@ -391,3 +391,17 @@ Example of customer data analysis::
         target_column='satisfaction_score',
         title='Factors Affecting Satisfaction'
     )
+
+Words in Customer Reviews
+-------------------------
+
+Find out what happy and unhappy customers mention::
+
+    reviews = pd.DataFrame({
+        'review': ['Ang bilis ng delivery, sulit!', 'Late delivery and a broken box'] * 20,
+        'verdict': ['Happy', 'Unhappy'] * 20
+    })
+
+    viz.plot_top_words(reviews, text_col='review', title='What do customers mention?')
+    viz.plot_word_comparison(reviews, text_col='review', group_col='verdict')
+    viz.plot_word_pairs(reviews, text_col='review')
