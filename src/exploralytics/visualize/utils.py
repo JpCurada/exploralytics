@@ -102,19 +102,57 @@ def _space_left_of_plot(fig: go.Figure) -> int:
         80 if margin is None else margin,
     )
 
+def _tag_name(tag: str) -> str:
+    """Name of an opening or closing HTML tag, in lower case."""
+    match = re.match(r"<\s*/?\s*([a-zA-Z][^\s/>]*)", tag)
+    return match.group(1).lower() if match else ""
+
+def _split_long_word(word: str, length: int) -> list:
+    """Cut a word into pieces of at most length visible characters, closing and
+    reopening the tags that span a cut, so that every piece stays valid HTML."""
+    if len(re.sub(r"<[^>]*>", "", word)) <= length:
+        return [word]
+    pieces, piece, opened = [], [], []
+    visible = 0
+    for token in re.findall(r"<[^>]*>|.", word):
+        if token.startswith("<"):
+            name = _tag_name(token)
+            if token.startswith("</"):
+                for index in range(len(opened) - 1, -1, -1):
+                    if opened[index][0] == name:
+                        del opened[index]
+                        break
+            elif name and not token.endswith("/>"):
+                opened.append((name, token))
+            piece.append(token)
+            continue
+        if visible == length:
+            pieces.append("".join(piece) + "".join(f"</{name}>" for name, _ in reversed(opened)))
+            piece = [tag for _, tag in opened]
+            visible = 0
+        piece.append(token)
+        visible += 1
+    pieces.append("".join(piece))
+    return pieces
+
 def _wrap_html(text: str, length: int) -> str:
-    """Wrap text at a number of visible characters, without breaking inside HTML tags."""
+    """Wrap text at a number of visible characters, without breaking inside HTML tags.
+    A word longer than the line is split, and keeps the tags around it on every line."""
+    length = max(length, 1)
     wrapped = []
     for paragraph in text.split("<br>"):
         line, line_length = [], 0
         for word in re.findall(r"(?:<[^>]*>|\S)+", paragraph):
-            word_length = len(re.sub(r"<[^>]*>", "", word))
-            if line and line_length + 1 + word_length > length:
-                wrapped.append(" ".join(line))
-                line, line_length = [], 0
-            line_length += word_length + (1 if line else 0)
-            line.append(word)
-        wrapped.append(" ".join(line))
+            for index, piece in enumerate(_split_long_word(word, length)):
+                piece_length = len(re.sub(r"<[^>]*>", "", piece))
+                # Pieces of one word stay together: no space is added between them
+                space = 1 if line and index == 0 else 0
+                if line and line_length + space + piece_length > length:
+                    wrapped.append("".join(line))
+                    line, line_length, space = [], 0, 0
+                line.append(" " * space + piece)
+                line_length += space + piece_length
+        wrapped.append("".join(line))
     return "<br>".join(wrapped)
 
 def _space_below_plot(fig: go.Figure) -> int:

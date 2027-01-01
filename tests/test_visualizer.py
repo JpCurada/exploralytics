@@ -385,3 +385,23 @@ def test_footer_leaves_room_for_the_plot(totals):
 def test_waffle_figure_grows_with_its_rows():
     data = pd.DataFrame({"g": [f"c{i}" for i in range(30)]})
     assert Visualizer(width=700, height=450).plot_waffle(data, "g").layout.height > 700
+
+
+def test_wrap_html_splits_a_word_longer_than_the_line():
+    word = "https://example.com/" + "a" * 40
+    wrapped = _wrap_html(f"See {word} there", 20)
+    lines = wrapped.split("<br>")
+    assert len(lines) > 1
+    assert max(len(re.sub(r"<[^>]*>", "", line)) for line in lines) <= 20
+    assert wrapped.replace("<br>", "").replace(" ", "") == f"See{word}there"
+
+
+def test_wrap_html_keeps_the_tags_of_a_split_word():
+    url = "https://example.com/" + "b" * 30
+    link = f'<a href="{url}">{url}</a>'
+    wrapped = _wrap_html(link, 20)
+    lines = wrapped.split("<br>")
+    assert len(lines) > 1
+    assert all(line.startswith(f'<a href="{url}">') and line.endswith("</a>") for line in lines)
+    assert max(len(re.sub(r"<[^>]*>", "", line)) for line in lines) <= 20
+    assert "".join(re.sub(r"<[^>]*>", "", line) for line in lines) == url
