@@ -17,7 +17,9 @@ Features
 * Easy-to-use interface for creating complex visualizations
 * Consistent styling and customization options
 * Interactive plots powered by Plotly
+* Automatic choice of charts for a dataframe with ``explore``
 * Support for various plot types:
+    * Missing values per column
     * Histograms with distribution analysis
     * Correlation matrices
     * Feature correlation analysis

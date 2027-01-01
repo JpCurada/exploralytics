@@ -5,7 +5,7 @@
 [![Documentation](https://readthedocs.org/projects/exploralytics/badge/?version=latest)](https://exploralytics.readthedocs.io/en/latest/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JpCurada/exploralytics/blob/main/examples/tour.ipynb)
 
-**15 ready-made charts for exploring data, each from one method call.** Pass a pandas DataFrame, get an interactive Plotly figure with sorting, labels and layout already done.
+**16 ready-made charts for exploring data, each from one method call.** Pass a pandas DataFrame, get an interactive Plotly figure with sorting, labels and layout already done.
 
 ```bash
 pip install exploralytics
@@ -39,7 +39,26 @@ pip install exploralytics
     <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/correlation_map.png" alt="Correlation map chart"><br><b>Correlation map</b><br><code>plot_correlation_map</code></td>
     <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/correlation_with_target.png" alt="Correlation with a target chart"><br><b>Correlation with a target</b><br><code>plot_correlation_with_target</code></td>
   </tr>
+  <tr>
+    <td align="center" width="33%"><img src="https://raw.githubusercontent.com/JpCurada/exploralytics/main/docs/images/missing_values.png" alt="Missing values chart"><br><b>Missing values</b><br><code>plot_missing_values</code></td>
+  </tr>
 </table>
+
+## Start with one line
+
+Not sure which chart to use? `explore` looks at your columns and picks them for you:
+
+```python
+import pandas as pd
+from exploralytics import Visualizer
+
+df = pd.read_csv('your_data.csv')
+charts = Visualizer().explore(df)
+charts                             # In a notebook, shows every chart
+charts.write_html('report.html')   # Saves them as one page to share
+```
+
+It shows missing values, distributions, common categories and correlations, then points out the strongest correlation and the biggest difference between groups. Columns it leaves out, such as IDs, are listed with the reason. Each chart is a normal figure that you can edit, such as `charts['histograms']`.
 
 ## Why not just Plotly?
 

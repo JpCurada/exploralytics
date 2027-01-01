@@ -9,6 +9,12 @@ Visualizer
    :undoc-members:
    :show-inheritance:
 
+Exploration
+-----------
+
+.. autoclass:: exploralytics.visualize.exploration.Exploration
+   :members: show, write_html
+
 Utility Functions
 -----------------
 

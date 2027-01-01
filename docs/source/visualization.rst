@@ -3,6 +3,33 @@ Visualization Types
 
 This page details all available visualization types in exploralytics.
 
+Automatic Exploration
+---------------------
+
+``explore`` looks at the columns of a dataframe and picks the charts that suit them. In a
+notebook, its result shows every chart.
+
+.. code-block:: python
+
+   charts = viz.explore(orders)
+
+   charts['histograms']              # One of the figures
+   charts.skipped                    # Columns without a chart, and why
+   charts.write_html('report.html')  # All charts as one page
+
+Columns that look like IDs, dates, long text and columns with one distinct value get no
+chart of their own. For millions of rows, pass a sample such as ``orders.sample(100_000)``
+to keep the charts light.
+
+Missing Values
+--------------
+
+Shows the share of missing values per column, the most incomplete one at the top.
+
+.. code-block:: python
+
+   viz.plot_missing_values(orders)
+
 Histograms
 ----------
 

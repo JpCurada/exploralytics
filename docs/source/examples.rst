@@ -12,6 +12,7 @@ First, let's create some sample data to use in our examples::
 
     import pandas as pd
     import numpy as np
+    from exploralytics import Visualizer
     
     # Create sample numerical data
     np.random.seed(42)
@@ -30,6 +31,20 @@ First, let's create some sample data to use in our examples::
         'revenue': [120000, 85000, 65000, 45000, 35000]
     }
     df_categories = pd.DataFrame(categories)
+
+Exploring a New Dataset
+-----------------------
+
+Let Exploralytics choose the charts, then check what is missing::
+
+    viz = Visualizer()
+    charts = viz.explore(df)
+    charts.show()
+
+    viz.plot_missing_values(
+        df,
+        title='How complete is the sales data?'
+    )
 
 1. Histogram Plots
 ------------------

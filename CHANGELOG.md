@@ -6,8 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `explore()` chooses the charts that suit a dataframe. It returns a dictionary of figures, which `write_html()` saves as one page
+- `plot_missing_values()` for the share of missing values per column
+
+### Changed
+- A column that does not exist is now named in the error, with the closest match and the available columns. It is still a `KeyError`
+- Data without anything to show now raises a clear `ValueError`. Some plots returned an empty figure before
+- `plot_histograms(specific_cols=...)` also accepts a single column name
+
 ### Fixed
-- A footer word longer than the line, such as a web address, is split instead of running off the figure; the tags around it, such as a link, stay on every line
+- A word in a footer that is longer than the line, such as a web address, is split instead of running off the figure. Links stay links on every line. Thanks to [@SaltGardenia](https://github.com/SaltGardenia) for this fix, [#7](https://github.com/JpCurada/exploralytics/pull/7)
+
+### Removed
+- The `plotly-express` dependency. Plotly itself includes `plotly.express`
 
 ## [1.1.0] - 2027-01-01
 
