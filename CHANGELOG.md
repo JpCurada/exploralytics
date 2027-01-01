@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2027-01-01
 
 ### Added
 - `top_n` for `plot_dumbbell()` and `plot_tornado()`: keep only the categories that changed the most, or the drivers with the biggest swing. Thanks to [@SaltGardenia](https://github.com/SaltGardenia), [#8](https://github.com/JpCurada/exploralytics/pull/8)
@@ -107,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Basic histogram and correlation plotting
 - Simple customization options
 
+[1.4.0]: https://github.com/jpcurada/exploralytics/releases/tag/v1.4.0
 [1.3.0]: https://github.com/jpcurada/exploralytics/releases/tag/v1.3.0
 [1.2.0]: https://github.com/jpcurada/exploralytics/releases/tag/v1.2.0
 [1.1.0]: https://github.com/jpcurada/exploralytics/releases/tag/v1.1.0
